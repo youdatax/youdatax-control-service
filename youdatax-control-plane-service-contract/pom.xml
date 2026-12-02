@@ -1,0 +1,63 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.youdatax.controlp</groupId>
+  <artifactId>youdatax-control-plane-service-contract</artifactId>
+  <version>0.0.3-SNAPSHOT</version>
+  <name>yospace-core-control-plane-contract</name>
+  <description>yospace-core-control-plane-contract</description>
+  
+  <dependencies>
+
+
+<!--    api(project(":spi:common:json-ld-spi"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>json-ld-spi</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    api(project(":spi:common:policy-engine-spi"))-->
+      <dependency>
+        <groupId>com.yospace.core</groupId>
+        <artifactId>yospace-core-spi-policy-engine</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>      
+<!--    api(project(":spi:control-plane:asset-spi"))-->
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-spi-asset</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>      
+<!--    api(project(":spi:control-plane:catalog-spi"))-->
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-spi-catalog</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>      
+<!--    api(project(":spi:control-plane:contract-spi"))    -->
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-spi-contract</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>  
+<!--    implementation(project(":core:control-plane:lib:control-plane-policies-lib"))-->
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-lib-policy</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>      
+
+<!--    testImplementation(project(":core:common:junit"))  -->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>junit</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+ <!--      junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "jupiter" }-->
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-params</artifactId>
+        <version>6.0.1</version>
+        <scope>test</scope>
+      </dependency>      
+   </dependencies>  
+</project>

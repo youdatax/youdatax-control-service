@@ -10,7 +10,7 @@
 *  Contributors:
 *       Daimler TSS GmbH - Initial API and Implementation
 *       Microsoft Corporation - introduced Awaitility
-*
+* \core\control-plane\control-plane-contract
 */
 plugins {
     `java-library`
