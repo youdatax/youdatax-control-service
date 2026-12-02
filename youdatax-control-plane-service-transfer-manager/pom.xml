@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.yospace.controlplane</groupId>
   <artifactId>yospace-control-plane-service-transfer-manager</artifactId>
-  <version>0.0.3-SNAPSHOT</version>
+  <version>0.0.4-SNAPSHOT</version>
   <name>yospace-core-control-plane-transfer-manager</name>
   <description>yospace-core-control-plane-transfer-manager</description>
   

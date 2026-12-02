@@ -1,8 +1,8 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.yospace.controlplane</groupId>
-  <artifactId>yospace-control-plane-sevice-transfer-task-executor</artifactId>
-  <version>0.0.3-SNAPSHOT</version>
+  <groupId>org.youdatax.controlp</groupId>
+  <artifactId>youdatax-control-plane-sevice-transfer-task</artifactId>
+  <version>0.0.4-SNAPSHOT</version>
   <name>yospace-core-control-plane</name>
   <description>yospace-core-control-plane</description>
 
