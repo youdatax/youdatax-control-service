@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Metaform Systems, Inc. - initial API and implementation
- *
+ * \core\control-plane\control-plane-contract-manager 
  */
 plugins {
     `java-library`

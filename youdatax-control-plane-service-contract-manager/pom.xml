@@ -1,0 +1,113 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.yospace.controlplane</groupId>
+  <artifactId>yospace-control-plane-service-contract-manager</artifactId>
+  <version>0.0.3-SNAPSHOT</version>
+  <name>yospace-core-control-plane-contract-manager</name>
+  <description>yospace-core-control-plane-contract-manager</description>
+  
+  <dependencies>
+
+<!--      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>json-ld-spi</artifactId>
+        <version>0.18.0</version>
+      </dependency>    -->
+<!--    api(project(":spi:common:core-spi"))-->
+      <dependency>
+        <groupId>com.yospace.core</groupId>
+        <artifactId>yospace-core-spi</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>  
+<!--    api(project(":spi:control-plane:contract-spi"))-->
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-spi-contract</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>  
+<!--    api(project(":spi:common:protocol-spi"))-->
+      <dependency>
+        <groupId>com.yospace.core</groupId>
+        <artifactId>yospace-core-spi-protocol</artifactId> 
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>  
+<!--    implementation(project(":core:common:lib:state-machine-lib"))-->
+      <dependency>
+        <groupId>com.yospace.core</groupId> 
+        <artifactId>yospace-core-lib-state-machine</artifactId> 
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>  
+<!--    implementation(libs.opentelemetry.instrumentation.annotations)
+opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->
+      <dependency>
+        <groupId>io.opentelemetry.instrumentation</groupId>
+        <artifactId>opentelemetry-instrumentation-annotations</artifactId>
+        <version>1.32.0</version>
+      </dependency>  
+
+<!--    testImplementation(project(":spi:common:transaction-spi"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>transaction-spi</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    testImplementation(project(":core:control-plane:control-plane-core"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-core</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    testImplementation(project(":core:control-plane:control-plane-contract"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-contract</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    testImplementation(project(":core:control-plane:control-plane-aggregate-services"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-aggregate-services</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    testImplementation(project(":core:common:junit"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>junit</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    testImplementation(project(":core:common:lib:query-lib"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>query-lib</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--    testImplementation(project(":core:common:lib:store-lib"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>store-lib</artifactId>
+        <version>0.18.0</version>
+      </dependency>  
+<!--//    testImplementation(project(":core:common:lib:policy-engine-lib"))
+    testImplementation(libs.awaitility)  
+    awaitility = { module = "org.awaitility:awaitility", version.ref = "awaitility" }-->
+      <dependency>
+        <groupId>org.awaitility</groupId>
+        <artifactId>awaitility</artifactId>
+        <version>4.2.2</version>
+      </dependency>  
+ <!--      junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "jupiter" }-->
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-params</artifactId>
+        <version>6.0.1</version>
+        <scope>test</scope>
+      </dependency>   
+<!--      mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }   -->
+      <dependency>
+        <groupId>org.mockito</groupId>
+        <artifactId>mockito-core</artifactId>
+        <version>5.2.0</version>
+        <scope>test</scope>
+      </dependency>               
+   </dependencies>      
+</project>
