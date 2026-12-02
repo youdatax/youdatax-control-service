@@ -1,7 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.yospace.controlplane</groupId>
-  <artifactId>yospace-control-plane-service-contract-manager</artifactId>
+  <groupId>org.youdatax.controlp</groupId>
+  <artifactId>youdatax-control-plane-service-contract-manager</artifactId>
   <version>0.0.4-SNAPSHOT</version>
   <name>yospace-core-control-plane-contract-manager</name>
   <description>yospace-core-control-plane-contract-manager</description>
@@ -15,27 +15,27 @@
       </dependency>    -->
 <!--    api(project(":spi:common:core-spi"))-->
       <dependency>
-        <groupId>com.yospace.core</groupId>
-        <artifactId>yospace-core-spi</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-common</artifactId>
+        <version>0.0.3.0</version>
       </dependency>  
 <!--    api(project(":spi:control-plane:contract-spi"))-->
       <dependency>
-        <groupId>com.yospace.controlplane</groupId>
-        <artifactId>yospace-control-plane-spi-contract</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-contract</artifactId>
+        <version>0.0.4.0</version>
       </dependency>  
 <!--    api(project(":spi:common:protocol-spi"))-->
       <dependency>
-        <groupId>com.yospace.core</groupId>
-        <artifactId>yospace-core-spi-protocol</artifactId> 
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-protocol</artifactId> 
+        <version>0.0.3.0</version>
       </dependency>  
 <!--    implementation(project(":core:common:lib:state-machine-lib"))-->
       <dependency>
-        <groupId>com.yospace.core</groupId> 
-        <artifactId>yospace-core-lib-state-machine</artifactId> 
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId> 
+        <artifactId>youdatax-core-lib-state-machine</artifactId> 
+        <version>0.0.4.0</version>
       </dependency>  
 <!--    implementation(libs.opentelemetry.instrumentation.annotations)
 opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->

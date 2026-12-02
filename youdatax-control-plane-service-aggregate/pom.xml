@@ -9,45 +9,45 @@
   <dependencies>
 <!--    implementation(project(":spi:common:policy:request-policy-context-spi"))-->
       <dependency>
-        <groupId>com.yospace.core</groupId>
-        <artifactId>yospace-core-spi-policy-context</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-policy-context</artifactId>
+        <version>0.0.3.1</version>
       </dependency>
 <!--    implementation(project(":spi:common:transaction-spi"))-->
       <dependency>
-        <groupId>org.eclipse.edc</groupId>
-        <artifactId>transaction-spi</artifactId>
-        <version>0.15.1</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-transaction</artifactId>
+        <version>0.0.3.0</version>
       </dependency>    
 <!--    implementation(project(":spi:common:validator-spi"))-->
       <dependency>
-        <groupId>org.eclipse.edc</groupId>
-        <artifactId>validator-spi</artifactId>
-        <version>0.15.1</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-validator</artifactId>
+        <version>0.0.3.0</version>
       </dependency>    
 <!--    implementation(project(":spi:control-plane:asset-spi"))-->
       <dependency>
-        <groupId>com.yospace.controlplane</groupId>
-        <artifactId>yospace-control-plane-spi-asset</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-asset</artifactId>
+        <version>0.0.4.0</version>
       </dependency>    
-<!--    implementation(project(":spi:control-plane:control-plane-spi"))
+<!--    implementation(project(":spi:control-plane:control-plane-spi"))-->
       <dependency>
-        <groupId>com.yospace.controlplane</groupId>
-        <artifactId>yospace-control-plane-spi</artifactId>
-        <version>0.0.1-SNAPSHOT</version>
-      </dependency>    -->
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>    
 <!--    implementation(project(":spi:control-plane:secrets-spi"))-->
       <dependency>
-        <groupId>com.yospace.controlplane</groupId>
-        <artifactId>yospace-control-plane-spi-secret</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-secret</artifactId>
+        <version>0.0.4.3</version>
       </dependency>    
 <!--    implementation(project(":core:common:lib:util-lib"))-->
       <dependency>
-        <groupId>com.yospace.common</groupId>
-        <artifactId>yospace-common-util-lib</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-util</artifactId>
+        <version>0.0.4.0</version>
       </dependency>
 <!--    implementation(libs.opentelemetry.instrumentation.annotations)
 opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->
