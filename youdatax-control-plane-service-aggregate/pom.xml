@@ -1,0 +1,73 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.youdatax.controlp</groupId>
+  <artifactId>youdatax-control-plane-service-aggregate</artifactId>
+  <version>0.0.4.0-SNAPSHOT</version>
+  <name>yospace-core-control-plane-catalog</name>
+  <description>yospace-core-control-plane-catalog</description>
+  
+  <dependencies>
+<!--    implementation(project(":spi:common:policy:request-policy-context-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-policy-context</artifactId>
+        <version>0.0.3.1</version>
+      </dependency>
+<!--    implementation(project(":spi:common:transaction-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-transaction</artifactId>
+        <version>0.0.3.0</version>
+      </dependency>    
+<!--    implementation(project(":spi:common:validator-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-validator</artifactId>
+        <version>0.0.3.0</version>
+      </dependency>    
+<!--    implementation(project(":spi:control-plane:asset-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-asset</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>    
+<!--    implementation(project(":spi:control-plane:control-plane-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>    
+<!--    implementation(project(":spi:control-plane:secrets-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-secret</artifactId>
+        <version>0.0.4.3</version>
+      </dependency>    
+<!--    implementation(project(":core:common:lib:util-lib"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-util</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>
+<!--    implementation(libs.opentelemetry.instrumentation.annotations)
+opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->
+      <dependency>
+        <groupId>io.opentelemetry.instrumentation</groupId>
+        <artifactId>opentelemetry-instrumentation-annotations</artifactId>
+        <version>1.32.0</version>
+      </dependency>
+      
+<!--    testImplementation(project(":core:common:runtime-core"))
+    testImplementation(project(":core:common:connector-core"))
+    testImplementation(project(":core:common:participant-context-single-core"))
+    testImplementation(project(":core:control-plane:control-plane-catalog"))
+    testImplementation(project(":core:control-plane:control-plane-contract"))
+    testImplementation(project(":core:control-plane:control-plane-core"))
+    testImplementation(project(":core:data-plane-selector:data-plane-selector-core"))
+    testImplementation(project(":core:control-plane:control-plane-transfer"))
+    testImplementation(project(":core:common:junit"))
+    testImplementation(libs.awaitility)-->
+  
+
+   </dependencies>     
+</project>

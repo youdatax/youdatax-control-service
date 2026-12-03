@@ -1,0 +1,185 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.youdatax.controlp</groupId>
+  <artifactId>youdatax-control-plane-sevice-main</artifactId>
+  <version>0.0.4.0</version>
+  <name>yospace-core-control-plane</name>
+  <description>yospace-core-control-plane</description>
+
+  <dependencies>
+<!--      api(project(":spi:control-plane:asset-spi"))
+    api(project(":spi:control-plane:control-plane-spi"))
+    api(project(":spi:common:http-spi"))
+
+    implementation(project(":core:common:lib:store-lib"))
+    implementation(project(":core:common:boot"))
+    implementation(project(":core:common::participant-context-core"))
+    implementation(project(":core:common::participant-context-connector-core"))
+    implementation(project(":core:common::participant-context-config-core"))
+    implementation(project(":core:control-plane:control-plane-catalog"))
+    implementation(project(":core:control-plane:control-plane-contract"))
+    implementation(project(":core:control-plane:control-plane-transfer"))
+    implementation(project(":core:control-plane:control-plane-aggregate-services"))
+    implementation(project(":core:common:lib:util-lib"))
+    implementation(project(":core:common:lib:policy-engine-lib"))
+    implementation(project(":core:common:lib:query-lib"))
+
+    testImplementation(testFixtures(project(":spi:control-plane:asset-spi")))
+    testImplementation(testFixtures(project(":spi:control-plane:contract-spi")))
+    testImplementation(testFixtures(project(":spi:control-plane:policy-spi")))
+    testImplementation(testFixtures(project(":spi:control-plane:transfer-spi")))-->
+    
+  
+<!--    api(project(":spi:control-plane:asset-spi"))
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-spi-asset</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>-->
+<!--    api(project(":spi:control-plane:control-plane-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi</artifactId>  
+        <version>0.0.4.0</version>
+      </dependency>
+<!--    api(project(":spi:common:http-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-http</artifactId>  
+        <version>0.0.3.0</version>
+      </dependency>          
+<!--    implementation(project(":core:common:lib:store-lib"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-store</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>  
+<!--    implementation(project(":core:common:boot"))
+    implementation(project(":core:common::participant-context-core"))
+    implementation(project(":core:common::participant-context-connector-core"))
+    implementation(project(":core:common::participant-context-config-core"))        -->
+<!--    implementation(project(":core:common:boot"))
+      <dependency>
+        <groupId>com.yospace.main</groupId> 
+        <artifactId>yospace-main-boot</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>    -->
+<!--    implementation(project(":core:common::participant-context-core"))
+      <dependency>
+        <groupId>com.yospace.participantcontext</groupId>
+        <artifactId>yospace-participant-context-service-core</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>  -->  
+<!--    implementation(project(":core:common::participant-context-config-core"))
+      <dependency>
+        <groupId>com.yospace.participantcontext</groupId>
+        <artifactId>yospace-participant-context-service-config</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>    -->
+<!--    implementation(project(":core:control-plane:control-plane-catalog"))
+    implementation(project(":core:control-plane:control-plane-contract"))
+    implementation(project(":core:control-plane:control-plane-contract-manager"))
+    implementation(project(":core:control-plane:control-plane-transfer"))
+    implementation(project(":core:control-plane:control-plane-transfer-manager"))
+    implementation(project(":core:control-plane:control-plane-aggregate-services"))    -->  
+<!--    implementation(project(":core:control-plane:control-plane-catalog"))
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-service-catalog</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>   --> 
+<!--    implementation(project(":core:control-plane:control-plane-contract"))
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-service-contract</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>    -->
+<!--    implementation(project(":core:control-plane:control-plane-contract-manager"))
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-service-contract-manager</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>   --> 
+<!--    implementation(project(":core:control-plane:control-plane-transfer"))
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-service-transfer</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>    -->
+<!--    implementation(project(":core:control-plane:control-plane-transfer-manager"))
+      <dependency>
+        <groupId>com.yospace.controlplane</groupId>
+        <artifactId>yospace-control-plane-service-transfer-manager</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+      </dependency>  -->  
+<!--    implementation(project(":core:control-plane:control-plane-aggregate-services"))
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-aggregate-services</artifactId>
+        <version>0.15.1</version>
+      </dependency>    -->
+<!--    implementation(project(":core:common:lib:util-lib"))-->
+      <dependency>
+        <groupId>com.yospace.common</groupId>
+        <artifactId>yospace-common-util-lib</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>    
+<!--    implementation(project(":core:common:lib:policy-engine-lib"))-->
+      <dependency>
+        <groupId>com.yospace.core</groupId>
+        <artifactId>yospace-core-lib-policy-engine</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>    
+ <!--   implementation(project(":core:common:lib:query-lib"))-->
+      <dependency>
+        <groupId>com.yospace.common</groupId>
+        <artifactId>yospace-common-query-lib</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+      </dependency>
+
+<!--    testImplementation(testFixtures(project(":spi:control-plane:asset-spi")))
+    testImplementation(testFixtures(project(":spi:control-plane:contract-spi")))
+    testImplementation(testFixtures(project(":spi:control-plane:policy-spi")))
+    testImplementation(testFixtures(project(":spi:control-plane:transfer-spi")))      -->  
+<!--    testImplementation(testFixtures(project(":spi:control-plane:asset-spi")))
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>asset-spi</artifactId>
+        <version>0.15.1</version>
+      </dependency>   --> 
+<!--    testImplementation(testFixtures(project(":spi:control-plane:contract-spi")))
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane:contract-spi</artifactId>
+        <version>0.15.1</version>
+      </dependency> -->   
+<!--    testImplementation(testFixtures(project(":spi:control-plane:policy-spi")))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>policy-spi</artifactId>
+        <version>0.18.0</version>
+        <scope>test</scope>
+      </dependency>    
+<!--    testImplementation(testFixtures(project(":spi:control-plane:transfer-spi")))  -->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>transfer-spi</artifactId>
+        <version>0.18.0</version>
+        <scope>test</scope>
+      </dependency>   
+<!--junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "jupiter" }-->
+       <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-api</artifactId>
+        <version>6.0.1</version>
+        <scope>test</scope>
+      </dependency>  
+<!--    assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }-->
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>3.27.6</version>
+        <scope>test</scope>
+      </dependency>                 
+    </dependencies>  
+</project>

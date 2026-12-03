@@ -1,0 +1,123 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.youdatax.controlp</groupId>
+  <artifactId>youdatax-control-plane-service-transfer</artifactId>
+  <version>0.0.4.0</version>
+  <name>yospace-core-control-plane-transfer</name>
+  <description>yospace-core-control-plane-transfer</description>
+  
+  <dependencies>
+<!--  
+    api(project(":spi:common:protocol-spi"))
+    api(project(":spi:common:transform-spi"))
+    api(project(":spi:control-plane:asset-spi"))
+    api(project(":spi:control-plane:contract-spi"))
+    api(project(":spi:control-plane:control-plane-spi"))
+    api(project(":spi:control-plane:policy-spi"))
+    api(project(":spi:control-plane:transfer-spi"))
+
+    implementation(project(":core:common:lib:transform-lib"))
+    implementation(project(":core:common:lib:state-machine-lib"))
+    implementation(project(":core:control-plane:lib:control-plane-transfer-provision-lib"))
+    implementation(libs.opentelemetry.instrumentation.annotations)
+    implementation(libs.jakarta.json.api)
+
+    testImplementation(project(":core:common:junit"))
+    testImplementation(libs.parsson)  
+-->  
+<!--    api(project(":spi:common:protocol-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-protocol</artifactId>
+        <version>0.0.3.0</version>
+      </dependency>    
+<!--    api(project(":spi:common:transform-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-transform</artifactId>
+        <version>0.0.3.0</version>
+      </dependency>   
+<!--    api(project(":spi:control-plane:asset-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-asset</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>   
+<!--     api(project(":spi:control-plane:contract-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-contract</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>      
+<!--   api(project(":spi:control-plane:control-plane-spi"))     -->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>         
+<!--    api(project(":spi:control-plane:policy-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-policy</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>   
+<!--    api(project(":spi:control-plane:transfer-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-transfer</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>   
+<!--     implementation(project(":core:common:lib:transform-lib"))-->
+      <dependency>
+        <groupId>org.youdatax.common</groupId>
+        <artifactId>youdatax-common-lib-transform</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>          
+<!--    implementation(project(":core:common:lib:state-machine-lib"))     -->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-state-machine</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>           
+<!--    implementation(project(":core:control-plane:lib:control-plane-transfer-provision-lib"))
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-lib-transfer-provision</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>   -->
+<!--    implementation(libs.opentelemetry.instrumentation.annotations)
+opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->
+      <dependency>
+        <groupId>io.opentelemetry.instrumentation</groupId>
+        <artifactId>opentelemetry-instrumentation-annotations</artifactId>
+        <version>1.32.0</version>
+      </dependency>  
+<!--    implementation(libs.jakarta.json.api)
+jakarta-json-api = { module = "jakarta.json:jakarta.json-api", version.ref = "jakarta-json" }-->
+      <dependency>
+        <groupId>jakarta.json</groupId>
+        <artifactId>jakarta.json-api</artifactId>
+        <version>2.1.3</version>
+      </dependency>  
+    
+<!--    testImplementation(project(":core:common:junit"))  -->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>junit</artifactId>
+        <version>0.15.1</version>
+        <scope>test</scope>
+      </dependency>   
+     <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-api</artifactId>
+        <version>6.0.1</version>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-engine</artifactId>
+        <version>6.0.1</version>
+        <scope>test</scope>
+    </dependency>     
+   </dependencies>      
+</project>

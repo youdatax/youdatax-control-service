@@ -1,0 +1,50 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.youdata.controlp</groupId>
+  <artifactId>youdata-control-plane-service-catalog</artifactId>
+  <version>0.0.4.0</version>
+  <name>yospace-core-control-plane-contract</name>
+  <description>yospace-core-control-plane-contract</description>
+  
+  <dependencies>
+<!--    api(project(":spi:common:json-ld-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-json-ld</artifactId>
+        <version>0.0.3.0</version>
+      </dependency>  
+<!--    api(project(":spi:control-plane:catalog-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-catalog</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>  
+<!--    api(project(":spi:control-plane:contract-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-contract</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>  
+<!--    api(project(":spi:control-plane:transfer-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-transfer</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>  
+<!--    api(project(":spi:control-plane:asset-spi"))-->
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-asset</artifactId>
+        <version>0.0.4.0</version>
+      </dependency>  
+<!--    implementation(project(":spi:common:data-address:data-address-http-data-spi"))-->
+    
+    
+<!--    testImplementation(project(":core:common:junit-base"))
+
+    testImplementation(project(":core:control-plane:control-plane-core"))
+    testImplementation(project(":core:common:lib:query-lib"))-->
+
+
+   </dependencies>  
+</project>
