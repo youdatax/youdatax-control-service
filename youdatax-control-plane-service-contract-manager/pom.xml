@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.youdatax.controlp</groupId>
   <artifactId>youdatax-control-plane-service-contract-manager</artifactId>
-  <version>0.0.4-SNAPSHOT</version>
+  <version>0.0.4.0</version>
   <name>yospace-core-control-plane-contract-manager</name>
   <description>yospace-core-control-plane-contract-manager</description>
   
