@@ -9,7 +9,7 @@
 *
 *  Contributors:
 *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - Initial API and Implementation
-*
+* \core\control-plane\control-plane-catalog
 */
 plugins {
     `java-library`
