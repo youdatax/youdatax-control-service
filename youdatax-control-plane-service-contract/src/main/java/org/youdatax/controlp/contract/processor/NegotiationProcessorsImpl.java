@@ -12,7 +12,7 @@
  *
  */
 //package org.eclipse.edc.connector.controlplane.contract.negotiation;
-package org.eclipse.edc.connector.controlplane.contract.negotiation;
+package org.youdatax.controlp.contract.processor;
 
 import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.NegotiationProcessors;
