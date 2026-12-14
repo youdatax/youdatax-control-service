@@ -12,8 +12,8 @@
  *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - improvements
  *
  */
-
-package org.eclipse.edc.connector.controlplane.transfer;
+//package org.eclipse.edc.connector.controlplane.transfer;
+package org.youdatax.controlp.transfer;
 
 import jakarta.json.Json;
 import org.eclipse.edc.connector.controlplane.asset.spi.index.DataAddressResolver;
@@ -52,7 +52,8 @@ import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
  * Provides core data transfer services to the system.
  */
 @Extension(value = TransferCoreExtension.NAME)
-public class TransferCoreExtension implements ServiceExtension {
+//public class TransferCoreExtension implements ServiceExtension {
+public class TransferCoreExtension implements ServiceExtension {	
 
     public static final String NAME = "Transfer Core";
 
