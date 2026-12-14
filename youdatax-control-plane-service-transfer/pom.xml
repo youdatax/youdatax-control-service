@@ -29,55 +29,55 @@
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-spi-protocol</artifactId>
-        <version>0.0.3.0</version>
+        <version>0.1.4.0</version>
       </dependency>    
 <!--    api(project(":spi:common:transform-spi"))-->
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-spi-transform</artifactId>
-        <version>0.0.3.0</version>
+        <version>0.1.4.0</version>
       </dependency>   
 <!--    api(project(":spi:control-plane:asset-spi"))-->
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi-asset</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>   
 <!--     api(project(":spi:control-plane:contract-spi"))-->
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi-contract</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>      
 <!--   api(project(":spi:control-plane:control-plane-spi"))     -->
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>         
 <!--    api(project(":spi:control-plane:policy-spi"))-->
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi-policy</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>   
 <!--    api(project(":spi:control-plane:transfer-spi"))-->
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi-transfer</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>   
 <!--     implementation(project(":core:common:lib:transform-lib"))-->
       <dependency>
         <groupId>org.youdatax.common</groupId>
         <artifactId>youdatax-common-lib-transform</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>          
 <!--    implementation(project(":core:common:lib:state-machine-lib"))     -->
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-lib-state-machine</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>           
 <!--    implementation(project(":core:control-plane:lib:control-plane-transfer-provision-lib"))
       <dependency>
@@ -104,7 +104,7 @@ jakarta-json-api = { module = "jakarta.json:jakarta.json-api", version.ref = "ja
       <dependency>
         <groupId>org.eclipse.edc</groupId>
         <artifactId>junit</artifactId>
-        <version>0.15.1</version>
+        <version>0.18.0</version>
         <scope>test</scope>
       </dependency>   
      <dependency>

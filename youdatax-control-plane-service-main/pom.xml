@@ -40,19 +40,19 @@
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi</artifactId>  
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>
 <!--    api(project(":spi:common:http-spi"))-->
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-spi-http</artifactId>  
-        <version>0.0.3.0</version>
+        <version>0.1.4.0</version>
       </dependency>          
 <!--    implementation(project(":core:common:lib:store-lib"))-->
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-lib-store</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>  
 <!--    implementation(project(":core:common:boot"))
     implementation(project(":core:common::participant-context-core"))
@@ -120,21 +120,21 @@
       </dependency>    -->
 <!--    implementation(project(":core:common:lib:util-lib"))-->
       <dependency>
-        <groupId>com.yospace.common</groupId>
-        <artifactId>yospace-common-util-lib</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-util</artifactId>
+        <version>0.1.5.0</version>
       </dependency>    
 <!--    implementation(project(":core:common:lib:policy-engine-lib"))-->
       <dependency>
-        <groupId>com.yospace.core</groupId>
-        <artifactId>yospace-core-lib-policy-engine</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-policy-engine</artifactId>
+        <version>0.1.5.0</version>
       </dependency>    
  <!--   implementation(project(":core:common:lib:query-lib"))-->
       <dependency>
-        <groupId>com.yospace.common</groupId>
-        <artifactId>yospace-common-query-lib</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-query</artifactId>
+        <version>0.1.5.0</version>
       </dependency>
 
 <!--    testImplementation(testFixtures(project(":spi:control-plane:asset-spi")))
