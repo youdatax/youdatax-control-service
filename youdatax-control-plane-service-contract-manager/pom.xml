@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.youdatax.controlp</groupId>
   <artifactId>youdatax-control-plane-service-contract-manager</artifactId>
-  <version>0.0.4.0</version>
+  <version>0.1.5.0</version>
   <name>yospace-core-control-plane-contract-manager</name>
   <description>yospace-core-control-plane-contract-manager</description>
   
@@ -17,25 +17,25 @@
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-spi-common</artifactId>
-        <version>0.0.3.0</version>
+        <version>0.1.4.0</version>
       </dependency>  
 <!--    api(project(":spi:control-plane:contract-spi"))-->
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi-contract</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>  
 <!--    api(project(":spi:common:protocol-spi"))-->
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-spi-protocol</artifactId> 
-        <version>0.0.3.0</version>
+        <version>0.1.4.0</version>
       </dependency>  
 <!--    implementation(project(":core:common:lib:state-machine-lib"))-->
       <dependency>
         <groupId>org.youdatax.core</groupId> 
         <artifactId>youdatax-core-lib-state-machine</artifactId> 
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>  
 <!--    implementation(libs.opentelemetry.instrumentation.annotations)
 opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->

@@ -2,12 +2,11 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.youdatax.controlp</groupId>
   <artifactId>youdatax-control-plane-service-transfer-manager</artifactId>
-  <version>0.0.4.0</version>
+  <version>0.1.5.0</version>
   <name>yospace-core-control-plane-transfer-manager</name>
   <description>yospace-core-control-plane-transfer-manager</description>
   
   <dependencies>
-
 <!--      <dependency>
         <groupId>org.eclipse.edc</groupId>
         <artifactId>json-ld-spi</artifactId>
@@ -17,13 +16,13 @@
       <dependency>
         <groupId>org.youdatax.controlp</groupId>
         <artifactId>youdatax-control-plane-spi-transfer</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>
 <!--    api(project(":spi:common:protocol-spi"))-->
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-spi-protocol</artifactId> 
-        <version>0.0.3.0</version>
+        <version>0.1.4.0</version>
       </dependency>
 <!--    api(project(":spi:control-plane:policy-spi"))
       <dependency>
@@ -35,7 +34,7 @@
       <dependency>
         <groupId>org.youdatax.core</groupId>
         <artifactId>youdatax-core-lib-state-machine</artifactId>
-        <version>0.0.4.0</version>
+        <version>0.1.5.0</version>
       </dependency>
 <!--    implementation(project(":core:control-plane:lib:control-plane-transfer-provision-lib"))
       <dependency>
