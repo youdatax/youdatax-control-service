@@ -11,7 +11,7 @@
  *       Think-it GmbH - initial API and implementation
  *
  */
-
+//package org.eclipse.edc.connector.controlplane.contract.negotiation;
 package org.eclipse.edc.connector.controlplane.contract.negotiation;
 
 import io.opentelemetry.instrumentation.annotations.WithSpan;
@@ -47,7 +47,8 @@ import static java.lang.String.format;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.agreement.ContractNegotiationEventMessage.Type.ACCEPTED;
 import static org.eclipse.edc.statemachine.retry.processor.Process.futureResult;
 
-public class NegotiationProcessorsImpl implements NegotiationProcessors {
+//public class NegotiationProcessorsImpl implements NegotiationProcessors {
+public class NegotiationProcessorsImpl implements NegotiationProcessors {	
 
     private final Monitor monitor;
     private final ProtocolWebhookResolver protocolWebhookResolver;
