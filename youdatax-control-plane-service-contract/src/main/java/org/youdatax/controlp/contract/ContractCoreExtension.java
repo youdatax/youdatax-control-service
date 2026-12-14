@@ -14,7 +14,7 @@
  *       Microsoft Corporation - improvements
  *
  */
-
+//package org.eclipse.edc.connector.controlplane.contract;
 package org.eclipse.edc.connector.controlplane.contract;
 
 import org.eclipse.edc.connector.controlplane.asset.spi.index.AssetIndex;
@@ -61,8 +61,9 @@ import static org.eclipse.edc.jsonld.spi.PropertyAndTypeNames.ODRL_USE_ACTION_AT
         ContractValidationService.class
 })
 @Extension(value = ContractCoreExtension.NAME)
+//public class ContractCoreExtension implements ServiceExtension {
 public class ContractCoreExtension implements ServiceExtension {
-
+	
     public static final String NAME = "Contract Core";
 
     @Configuration(context = "edc.negotiation")
