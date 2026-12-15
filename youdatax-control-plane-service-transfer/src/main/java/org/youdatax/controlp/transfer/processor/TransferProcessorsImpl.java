@@ -67,6 +67,9 @@ public class TransferProcessorsImpl implements TransferProcessors {
     private final DataAddressResolver addressResolver;
     private final ProtocolWebhookResolver protocolWebhookResolver;
     private final ProtocolRemoteMessageDispatcher messageDispatcher;
+    
+    private ConsumerTransferProcessor consumerProcessor;
+    private ProviderTransferProcessor providerProcessor;
 
     public TransferProcessorsImpl(PolicyArchive policyArchive, EntityRetryProcessFactory entityRetryProcessFactory,
                                   DataFlowController dataFlowController, DataAddressStore dataAddressStore,
@@ -88,148 +91,163 @@ public class TransferProcessorsImpl implements TransferProcessors {
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processConsumerInitial(TransferProcess process) {
+//        var contractId = process.getContractId();
+//        var policy = policyArchive.findPolicyForContract(contractId);
+//
+//        if (policy == null) {
+//            var message = "Policy not found for contract: " + contractId;
+//            transitionToTerminated(process, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        return entityRetryProcessFactory.retryProcessor(process)
+//                .doProcess(result("prepare data flow", (t, ignored) -> dataFlowController.prepare(process, policy)))
+//                .doProcess(result("store eventual data address", (t, response) -> {
+//                    if (response.getDataAddress() == null) {
+//                        return StatusResult.success(response);
+//                    }
+//                    process.setDataAddressOwner();
+//                    return dataAddressStore.store(response.getDataAddress(), process).flatMap(StatusResult::from)
+//                            .map(it -> response);
+//                }))
+//                .onSuccess((t, response) -> {
+//                    process.setDataPlaneId(response.getDataPlaneId());
+//                    if (response.isAsync()) {
+//                        process.transitionPreparationRequested();
+//                        observable.invokeForEach(l -> l.preparationRequested(process));
+//                    } else {
+//                        process.transitionRequesting();
+//                    }
+//                    update(process);
+//                })
+//                .onFailure((t, throwable) -> transitionToInitial(t))
+//                .onFinalFailure(this::transitionToTerminated)
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processConsumerInitial(TransferProcess process) {
-        var contractId = process.getContractId();
-        var policy = policyArchive.findPolicyForContract(contractId);
-
-        if (policy == null) {
-            var message = "Policy not found for contract: " + contractId;
-            transitionToTerminated(process, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        return entityRetryProcessFactory.retryProcessor(process)
-                .doProcess(result("prepare data flow", (t, ignored) -> dataFlowController.prepare(process, policy)))
-                .doProcess(result("store eventual data address", (t, response) -> {
-                    if (response.getDataAddress() == null) {
-                        return StatusResult.success(response);
-                    }
-                    process.setDataAddressOwner();
-                    return dataAddressStore.store(response.getDataAddress(), process).flatMap(StatusResult::from)
-                            .map(it -> response);
-                }))
-                .onSuccess((t, response) -> {
-                    process.setDataPlaneId(response.getDataPlaneId());
-                    if (response.isAsync()) {
-                        process.transitionPreparationRequested();
-                        observable.invokeForEach(l -> l.preparationRequested(process));
-                    } else {
-                        process.transitionRequesting();
-                    }
-                    update(process);
-                })
-                .onFailure((t, throwable) -> transitionToInitial(t))
-                .onFinalFailure(this::transitionToTerminated)
-                .execute();
+    	return consumerProcessor.processConsumerInitial(process);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processProviderInitial(TransferProcess process) {
+//        var contractId = process.getContractId();
+//        var policy = policyArchive.findPolicyForContract(contractId);
+//
+//        if (policy == null) {
+//            var message = "Policy not found for contract: " + contractId;
+//            transitionToTerminated(process, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        eventuallySetContentDataAddress(process);
+//
+//        return entityRetryProcessFactory.retryProcessor(process)
+//                .doProcess(result("start data flow", (t, ignored) -> dataFlowController.start(process, policy)))
+//                .doProcess(result("eventually store data address", (t, response) -> {
+//                    process.setDataPlaneId(response.getDataPlaneId());
+//                    if (response.isAsync()) {
+//                        process.transitionStartupRequested();
+//                    } else {
+//                        process.transitionStarting();
+//
+//                        var dataPlaneDataAddress = response.getDataAddress();
+//                        if (dataPlaneDataAddress != null) {
+//                            process.setDataAddressOwner();
+//                            return dataAddressStore.store(dataPlaneDataAddress, process).flatMap(StatusResult::from);
+//                        }
+//                    }
+//
+//                    return StatusResult.success();
+//                }))
+//                .onSuccess((t, response) -> update(t))
+//                .onFailure((t, throwable) -> transitionToInitial(t))
+//                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
+//                .execute();
+//
+//    }
     public CompletableFuture<StatusResult<Void>> processProviderInitial(TransferProcess process) {
-        var contractId = process.getContractId();
-        var policy = policyArchive.findPolicyForContract(contractId);
-
-        if (policy == null) {
-            var message = "Policy not found for contract: " + contractId;
-            transitionToTerminated(process, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        eventuallySetContentDataAddress(process);
-
-        return entityRetryProcessFactory.retryProcessor(process)
-                .doProcess(result("start data flow", (t, ignored) -> dataFlowController.start(process, policy)))
-                .doProcess(result("eventually store data address", (t, response) -> {
-                    process.setDataPlaneId(response.getDataPlaneId());
-                    if (response.isAsync()) {
-                        process.transitionStartupRequested();
-                    } else {
-                        process.transitionStarting();
-
-                        var dataPlaneDataAddress = response.getDataAddress();
-                        if (dataPlaneDataAddress != null) {
-                            process.setDataAddressOwner();
-                            return dataAddressStore.store(dataPlaneDataAddress, process).flatMap(StatusResult::from);
-                        }
-                    }
-
-                    return StatusResult.success();
-                }))
-                .onSuccess((t, response) -> update(t))
-                .onFailure((t, throwable) -> transitionToInitial(t))
-                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
-                .execute();
-
+    	return providerProcessor.processProviderInitial(process);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processRequesting(TransferProcess process) {
+//        var callbackAddress = protocolWebhookResolver.getWebhook(process.getParticipantContextId(), process.getProtocol());
+//
+//        if (callbackAddress == null) {
+//            var message = "No callback address found for protocol: " + process.getProtocol();
+//            transitionToTerminated(process, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        var agreementId = policyArchive.getAgreementIdForContract(process.getContractId());
+//
+//        if (agreementId == null) {
+//            var message = "No agreement found for contract: " + process.getContractId();
+//            transitionToTerminated(process, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        var dataAddress = dataAddressStore.resolve(process).orElse(f -> null);
+//
+//        var messageBuilder = TransferRequestMessage.Builder.newInstance()
+//                .callbackAddress(callbackAddress.url())
+//                .dataAddress(dataAddress)
+//                .transferType(process.getTransferType())
+//                .contractId(agreementId);
+//
+//        return entityRetryProcessFactory.retryProcessor(process)
+//                .doProcess(futureResult("Dispatch TransferRequestMessage to " + process.getCounterPartyAddress(),
+//                        (t, c) -> dispatch(messageBuilder, t, TransferProcessAck.class))
+//                )
+//                .onSuccess(this::transitionToRequested)
+//                .onFailure((t, throwable) -> transitionToRequesting(t))
+//                .onFinalFailure(this::transitionToTerminated)
+//                .execute();
+//
+//    }
     public CompletableFuture<StatusResult<Void>> processRequesting(TransferProcess process) {
-        var callbackAddress = protocolWebhookResolver.getWebhook(process.getParticipantContextId(), process.getProtocol());
-
-        if (callbackAddress == null) {
-            var message = "No callback address found for protocol: " + process.getProtocol();
-            transitionToTerminated(process, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        var agreementId = policyArchive.getAgreementIdForContract(process.getContractId());
-
-        if (agreementId == null) {
-            var message = "No agreement found for contract: " + process.getContractId();
-            transitionToTerminated(process, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        var dataAddress = dataAddressStore.resolve(process).orElse(f -> null);
-
-        var messageBuilder = TransferRequestMessage.Builder.newInstance()
-                .callbackAddress(callbackAddress.url())
-                .dataAddress(dataAddress)
-                .transferType(process.getTransferType())
-                .contractId(agreementId);
-
-        return entityRetryProcessFactory.retryProcessor(process)
-                .doProcess(futureResult("Dispatch TransferRequestMessage to " + process.getCounterPartyAddress(),
-                        (t, c) -> dispatch(messageBuilder, t, TransferProcessAck.class))
-                )
-                .onSuccess(this::transitionToRequested)
-                .onFailure((t, throwable) -> transitionToRequesting(t))
-                .onFinalFailure(this::transitionToTerminated)
-                .execute();
-
+    	return consumerProcessor.processRequesting(process);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processStartupRequested(TransferProcess process) {
+//        return entityRetryProcessFactory.retryProcessor(process)
+//                .doProcess(result("Notify started to data plane " + process.getCounterPartyAddress(), (t, r) ->
+//                        dataFlowController.started(process))
+//                )
+//                .onSuccess((t, c) -> transitionToStarted(t))
+//                .onFailure((t, throwable) -> transitionToStartupRequested(t))
+//                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processStartupRequested(TransferProcess process) {
-        return entityRetryProcessFactory.retryProcessor(process)
-                .doProcess(result("Notify started to data plane " + process.getCounterPartyAddress(), (t, r) ->
-                        dataFlowController.started(process))
-                )
-                .onSuccess((t, c) -> transitionToStarted(t))
-                .onFailure((t, throwable) -> transitionToStartupRequested(t))
-                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
-                .execute();
+    	return providerProcessor.processStartupRequested(process);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processStarting(TransferProcess process) {
+//        return entityRetryProcessFactory.retryProcessor(process)
+//                .doProcess(futureResult("Dispatch TransferRequestMessage to: " + process.getCounterPartyAddress(), (t, ignored) -> {
+//                    var dataAddress = dataAddressStore.resolve(process).orElse(f -> null);
+//                    var messageBuilder = TransferStartMessage.Builder.newInstance().dataAddress(dataAddress);
+//                    return dispatch(messageBuilder, t, Object.class);
+//                }))
+//                .onSuccess((t, ignored) -> {
+//                    t.transitionStarted();
+//                    update(t);
+//                    observable.invokeForEach(l -> l.started(t, TransferProcessStartedData.Builder.newInstance().build()));
+//                })
+//                .onFailure((t, throwable) -> transitionToStarting(t))
+//                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processStarting(TransferProcess process) {
-        return entityRetryProcessFactory.retryProcessor(process)
-                .doProcess(futureResult("Dispatch TransferRequestMessage to: " + process.getCounterPartyAddress(), (t, ignored) -> {
-                    var dataAddress = dataAddressStore.resolve(process).orElse(f -> null);
-                    var messageBuilder = TransferStartMessage.Builder.newInstance().dataAddress(dataAddress);
-                    return dispatch(messageBuilder, t, Object.class);
-                }))
-                .onSuccess((t, ignored) -> {
-                    t.transitionStarted();
-                    update(t);
-                    observable.invokeForEach(l -> l.started(t, TransferProcessStartedData.Builder.newInstance().build()));
-                })
-                .onFailure((t, throwable) -> transitionToStarting(t))
-                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
-                .execute();
+    	return providerProcessor.processStarting(process);
     }
 
     @WithSpan
