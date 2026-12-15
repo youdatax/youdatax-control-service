@@ -58,6 +58,9 @@ public class NegotiationProcessorsImpl implements NegotiationProcessors {
     private final ParticipantIdentityResolver identityResolver;
     private final Clock clock;
     private final ProtocolRemoteMessageDispatcher messageDispatcher;
+    
+    private ConsumerContractProcessor consumerProcessor;
+    private ProviderContractProcessor providerProcessor;
 
     public NegotiationProcessorsImpl(Monitor monitor, ProtocolWebhookResolver protocolWebhookResolver,
                                      ContractNegotiationObservable observable, ContractNegotiationStore store,
@@ -76,163 +79,196 @@ public class NegotiationProcessorsImpl implements NegotiationProcessors {
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processInitial(ContractNegotiation negotiation) {
+//        transitionToRequesting(negotiation);
+//        return CompletableFuture.completedFuture(StatusResult.success());
+//    }
     public CompletableFuture<StatusResult<Void>> processInitial(ContractNegotiation negotiation) {
-        transitionToRequesting(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
-    }
+    	return consumerProcessor.processInitial(negotiation);
+    }    
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processRequesting(ContractNegotiation negotiation) {
+//        var callbackAddress = protocolWebhookResolver.getWebhook(negotiation.getParticipantContextId(), negotiation.getProtocol());
+//        if (callbackAddress == null) {
+//            var message = "No callback address found for protocol: %s".formatted(negotiation.getProtocol());
+//            transitionToTerminated(negotiation, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        var type = negotiation.getContractOffers().size() == 1 ? ContractRequestMessage.Type.INITIAL : ContractRequestMessage.Type.COUNTER_OFFER;
+//
+//        var messageBuilder = ContractRequestMessage.Builder.newInstance()
+//                .contractOffer(negotiation.getLastContractOffer())
+//                .callbackAddress(callbackAddress.url())
+//                .type(type);
+//
+//        return dispatch(messageBuilder, negotiation, ContractNegotiationAck.class, "[Consumer] send request")
+//                .onSuccess(this::transitionToRequested)
+//                .onFailure((n, throwable) -> transitionToRequesting(n))
+//                .onFinalFailure((n, throwable) -> transitionToTerminated(n, format("Failed to request contract to provider: %s", throwable.getMessage())))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processRequesting(ContractNegotiation negotiation) {
-        var callbackAddress = protocolWebhookResolver.getWebhook(negotiation.getParticipantContextId(), negotiation.getProtocol());
-        if (callbackAddress == null) {
-            var message = "No callback address found for protocol: %s".formatted(negotiation.getProtocol());
-            transitionToTerminated(negotiation, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        var type = negotiation.getContractOffers().size() == 1 ? ContractRequestMessage.Type.INITIAL : ContractRequestMessage.Type.COUNTER_OFFER;
-
-        var messageBuilder = ContractRequestMessage.Builder.newInstance()
-                .contractOffer(negotiation.getLastContractOffer())
-                .callbackAddress(callbackAddress.url())
-                .type(type);
-
-        return dispatch(messageBuilder, negotiation, ContractNegotiationAck.class, "[Consumer] send request")
-                .onSuccess(this::transitionToRequested)
-                .onFailure((n, throwable) -> transitionToRequesting(n))
-                .onFinalFailure((n, throwable) -> transitionToTerminated(n, format("Failed to request contract to provider: %s", throwable.getMessage())))
-                .execute();
+    	return consumerProcessor.processRequesting(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processAccepting(ContractNegotiation negotiation) {
+//        var messageBuilder = ContractNegotiationEventMessage.Builder.newInstance().type(ACCEPTED);
+//        messageBuilder.policy(negotiation.getLastContractOffer().getPolicy());
+//        return dispatch(messageBuilder, negotiation, Object.class, "[consumer] send acceptance")
+//                .onSuccess((n, result) -> transitionToAccepted(n))
+//                .onFailure((n, throwable) -> transitionToAccepting(n))
+//                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send acceptance to provider: %s", throwable.getMessage())))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processAccepting(ContractNegotiation negotiation) {
-        var messageBuilder = ContractNegotiationEventMessage.Builder.newInstance().type(ACCEPTED);
-        messageBuilder.policy(negotiation.getLastContractOffer().getPolicy());
-        return dispatch(messageBuilder, negotiation, Object.class, "[consumer] send acceptance")
-                .onSuccess((n, result) -> transitionToAccepted(n))
-                .onFailure((n, throwable) -> transitionToAccepting(n))
-                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send acceptance to provider: %s", throwable.getMessage())))
-                .execute();
+    	return consumerProcessor.processAccepting(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processAgreed(ContractNegotiation negotiation) {
+//        transitionToVerifying(negotiation);
+//        return CompletableFuture.completedFuture(StatusResult.success());
+//    }
     public CompletableFuture<StatusResult<Void>> processAgreed(ContractNegotiation negotiation) {
-        transitionToVerifying(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
+    	return consumerProcessor.processAgreed(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processVerifying(ContractNegotiation negotiation) {
+//        var messageBuilder = ContractAgreementVerificationMessage.Builder.newInstance()
+//                .policy(negotiation.getContractAgreement().getPolicy());
+//
+//        return dispatch(messageBuilder, negotiation, Object.class, "[consumer] send verification")
+//                .onSuccess((n, result) -> transitionToVerified(n))
+//                .onFailure((n, throwable) -> transitionToVerifying(n))
+//                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send verification to provider: %s", throwable.getMessage())))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processVerifying(ContractNegotiation negotiation) {
-        var messageBuilder = ContractAgreementVerificationMessage.Builder.newInstance()
-                .policy(negotiation.getContractAgreement().getPolicy());
-
-        return dispatch(messageBuilder, negotiation, Object.class, "[consumer] send verification")
-                .onSuccess((n, result) -> transitionToVerified(n))
-                .onFailure((n, throwable) -> transitionToVerifying(n))
-                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send verification to provider: %s", throwable.getMessage())))
-                .execute();
+    	return consumerProcessor.processVerifying(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processOffering(ContractNegotiation negotiation) {
+//        var callbackAddress = protocolWebhookResolver.getWebhook(negotiation.getParticipantContextId(), negotiation.getProtocol());
+//        if (callbackAddress == null) {
+//            var message = "No callback address found for protocol: %s".formatted(negotiation.getProtocol());
+//            transitionToTerminated(negotiation, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        var messageBuilder = ContractOfferMessage.Builder.newInstance()
+//                .contractOffer(negotiation.getLastContractOffer())
+//                .callbackAddress(callbackAddress.url());
+//
+//        return dispatch(messageBuilder, negotiation, ContractNegotiationAck.class, "[Provider] send offer")
+//                .onSuccess(this::transitionToOffered)
+//                .onFailure((n, throwable) -> transitionToOffering(n))
+//                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send offer to consumer: %s", throwable.getMessage())))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processOffering(ContractNegotiation negotiation) {
-        var callbackAddress = protocolWebhookResolver.getWebhook(negotiation.getParticipantContextId(), negotiation.getProtocol());
-        if (callbackAddress == null) {
-            var message = "No callback address found for protocol: %s".formatted(negotiation.getProtocol());
-            transitionToTerminated(negotiation, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        var messageBuilder = ContractOfferMessage.Builder.newInstance()
-                .contractOffer(negotiation.getLastContractOffer())
-                .callbackAddress(callbackAddress.url());
-
-        return dispatch(messageBuilder, negotiation, ContractNegotiationAck.class, "[Provider] send offer")
-                .onSuccess(this::transitionToOffered)
-                .onFailure((n, throwable) -> transitionToOffering(n))
-                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send offer to consumer: %s", throwable.getMessage())))
-                .execute();
+    	return providerProcessor.processOffering(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processRequested(ContractNegotiation negotiation) {
+//        transitionToAgreeing(negotiation);
+//        return CompletableFuture.completedFuture(StatusResult.success());
+//    }
     public CompletableFuture<StatusResult<Void>> processRequested(ContractNegotiation negotiation) {
-        transitionToAgreeing(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
+    	return providerProcessor.processRequested(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processAccepted(ContractNegotiation negotiation) {
+//        transitionToAgreeing(negotiation);
+//        return CompletableFuture.completedFuture(StatusResult.success());
+//    }
     public CompletableFuture<StatusResult<Void>> processAccepted(ContractNegotiation negotiation) {
-        transitionToAgreeing(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
+    	return providerProcessor.processAccepted(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processAgreeing(ContractNegotiation negotiation) {
+//        var callbackAddress = protocolWebhookResolver.getWebhook(negotiation.getParticipantContextId(), negotiation.getProtocol());
+//        if (callbackAddress == null) {
+//            var message = "No callback address found for protocol: %s".formatted(negotiation.getProtocol());
+//            transitionToTerminated(negotiation, message);
+//            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
+//        }
+//
+//        var agreement = Optional.ofNullable(negotiation.getContractAgreement())
+//                .orElseGet(() -> {
+//                    var lastOffer = negotiation.getLastContractOffer();
+//                    var protocol = negotiation.getProtocol();
+//                    var providerId = identityResolver.getParticipantId(negotiation.getParticipantContextId(), protocol);
+//
+//                    var contractPolicy = lastOffer.getPolicy().toBuilder().type(PolicyType.CONTRACT)
+//                            .assignee(negotiation.getCounterPartyId())
+//                            .assigner(providerId)
+//                            .build();
+//
+//                    return ContractAgreement.Builder.newInstance()
+//                            .contractSigningDate(clock.instant().getEpochSecond())
+//                            .providerId(providerId)
+//                            .consumerId(negotiation.getCounterPartyId())
+//                            .policy(contractPolicy)
+//                            .assetId(lastOffer.getAssetId())
+//                            .participantContextId(negotiation.getParticipantContextId())
+//                            .build();
+//                });
+//
+//        var messageBuilder = ContractAgreementMessage.Builder.newInstance()
+//                .callbackAddress(callbackAddress.url())
+//                .contractAgreement(agreement);
+//
+//        return dispatch(messageBuilder, negotiation, Object.class, "[Provider] send agreement")
+//                .onSuccess((n, result) -> transitionToAgreed(n, agreement))
+//                .onFailure((n, throwable) -> transitionToAgreeing(n))
+//                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send agreement to consumer: %s", throwable.getMessage())))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processAgreeing(ContractNegotiation negotiation) {
-        var callbackAddress = protocolWebhookResolver.getWebhook(negotiation.getParticipantContextId(), negotiation.getProtocol());
-        if (callbackAddress == null) {
-            var message = "No callback address found for protocol: %s".formatted(negotiation.getProtocol());
-            transitionToTerminated(negotiation, message);
-            return CompletableFuture.completedFuture(StatusResult.fatalError(message));
-        }
-
-        var agreement = Optional.ofNullable(negotiation.getContractAgreement())
-                .orElseGet(() -> {
-                    var lastOffer = negotiation.getLastContractOffer();
-                    var protocol = negotiation.getProtocol();
-                    var providerId = identityResolver.getParticipantId(negotiation.getParticipantContextId(), protocol);
-
-                    var contractPolicy = lastOffer.getPolicy().toBuilder().type(PolicyType.CONTRACT)
-                            .assignee(negotiation.getCounterPartyId())
-                            .assigner(providerId)
-                            .build();
-
-                    return ContractAgreement.Builder.newInstance()
-                            .contractSigningDate(clock.instant().getEpochSecond())
-                            .providerId(providerId)
-                            .consumerId(negotiation.getCounterPartyId())
-                            .policy(contractPolicy)
-                            .assetId(lastOffer.getAssetId())
-                            .participantContextId(negotiation.getParticipantContextId())
-                            .build();
-                });
-
-        var messageBuilder = ContractAgreementMessage.Builder.newInstance()
-                .callbackAddress(callbackAddress.url())
-                .contractAgreement(agreement);
-
-        return dispatch(messageBuilder, negotiation, Object.class, "[Provider] send agreement")
-                .onSuccess((n, result) -> transitionToAgreed(n, agreement))
-                .onFailure((n, throwable) -> transitionToAgreeing(n))
-                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send agreement to consumer: %s", throwable.getMessage())))
-                .execute();
+    	return providerProcessor.processAgreeing(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processVerified(ContractNegotiation negotiation) {
+//        transitionToFinalizing(negotiation);
+//        return CompletableFuture.completedFuture(StatusResult.success());
+//    }
     public CompletableFuture<StatusResult<Void>> processVerified(ContractNegotiation negotiation) {
-        transitionToFinalizing(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
+    	return providerProcessor.processVerified(negotiation);
     }
 
     @WithSpan
     @Override
+//    public CompletableFuture<StatusResult<Void>> processFinalizing(ContractNegotiation negotiation) {
+//        var messageBuilder = ContractNegotiationEventMessage.Builder.newInstance()
+//                .type(ContractNegotiationEventMessage.Type.FINALIZED)
+//                .policy(negotiation.getContractAgreement().getPolicy());
+//
+//        return dispatch(messageBuilder, negotiation, Object.class, "[Provider] send finalization")
+//                .onSuccess((n, result) -> transitionToFinalized(n))
+//                .onFailure((n, throwable) -> transitionToFinalizing(n))
+//                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send finalization to consumer: %s", throwable.getMessage())))
+//                .execute();
+//    }
     public CompletableFuture<StatusResult<Void>> processFinalizing(ContractNegotiation negotiation) {
-        var messageBuilder = ContractNegotiationEventMessage.Builder.newInstance()
-                .type(ContractNegotiationEventMessage.Type.FINALIZED)
-                .policy(negotiation.getContractAgreement().getPolicy());
-
-        return dispatch(messageBuilder, negotiation, Object.class, "[Provider] send finalization")
-                .onSuccess((n, result) -> transitionToFinalized(n))
-                .onFailure((n, throwable) -> transitionToFinalizing(n))
-                .onFinalFailure((n, throwable) -> transitionToTerminating(n, format("Failed to send finalization to consumer: %s", throwable.getMessage())))
-                .execute();
+    	return providerProcessor.processFinalizing(negotiation);
     }
 
     @WithSpan
@@ -275,79 +311,79 @@ public class NegotiationProcessorsImpl implements NegotiationProcessors {
                 .doProcess(futureResult(name, (n, v) -> messageDispatcher.dispatch(negotiation.getParticipantContextId(), responseType, message)));
     }
 
-    private void transitionToRequesting(ContractNegotiation negotiation) {
-        negotiation.transitionRequesting();
-        update(negotiation);
-    }
-
-    private void transitionToRequested(ContractNegotiation negotiation, ContractNegotiationAck ack) {
-        negotiation.transitionRequested();
-        negotiation.setCorrelationId(ack.getProviderPid());
-        update(negotiation);
-        observable.invokeForEach(l -> l.requested(negotiation));
-    }
-
-    private void transitionToAccepting(ContractNegotiation negotiation) {
-        negotiation.transitionAccepting();
-        update(negotiation);
-    }
-
-    private void transitionToAccepted(ContractNegotiation negotiation) {
-        negotiation.transitionAccepted();
-        update(negotiation);
-        observable.invokeForEach(l -> l.accepted(negotiation));
-    }
-
-    private void transitionToOffering(ContractNegotiation negotiation) {
-        negotiation.transitionOffering();
-        update(negotiation);
-    }
-
-    private void transitionToOffered(ContractNegotiation negotiation, ContractNegotiationAck ack) {
-        negotiation.transitionOffered();
-        negotiation.setCorrelationId(ack.getConsumerPid());
-        update(negotiation);
-        observable.invokeForEach(l -> l.offered(negotiation));
-    }
-
-    private void transitionToAgreeing(ContractNegotiation negotiation) {
-        negotiation.transitionAgreeing();
-        update(negotiation);
-    }
-
-    private void transitionToAgreed(ContractNegotiation negotiation, ContractAgreement agreement) {
-        negotiation.setContractAgreement(agreement);
-        negotiation.transitionAgreed();
-        update(negotiation);
-        observable.invokeForEach(l -> l.agreed(negotiation));
-    }
-
-    private void transitionToVerifying(ContractNegotiation negotiation) {
-        negotiation.transitionVerifying();
-        update(negotiation);
-    }
-
-    private void transitionToVerified(ContractNegotiation negotiation) {
-        negotiation.transitionVerified();
-        update(negotiation);
-        observable.invokeForEach(l -> l.verified(negotiation));
-    }
-
-    private void transitionToFinalizing(ContractNegotiation negotiation) {
-        negotiation.transitionFinalizing();
-        update(negotiation);
-    }
-
-    private void transitionToFinalized(ContractNegotiation negotiation) {
-        negotiation.transitionFinalized();
-        update(negotiation);
-        observable.invokeForEach(l -> l.finalized(negotiation));
-    }
-
-    private void transitionToTerminating(ContractNegotiation negotiation, String message) {
-        negotiation.transitionTerminating(message);
-        update(negotiation);
-    }
+//    private void transitionToRequesting(ContractNegotiation negotiation) {
+//        negotiation.transitionRequesting();
+//        update(negotiation);
+//    }
+//
+//    private void transitionToRequested(ContractNegotiation negotiation, ContractNegotiationAck ack) {
+//        negotiation.transitionRequested();
+//        negotiation.setCorrelationId(ack.getProviderPid());
+//        update(negotiation);
+//        observable.invokeForEach(l -> l.requested(negotiation));
+//    }
+//
+//    private void transitionToAccepting(ContractNegotiation negotiation) {
+//        negotiation.transitionAccepting();
+//        update(negotiation);
+//    }
+//
+//    private void transitionToAccepted(ContractNegotiation negotiation) {
+//        negotiation.transitionAccepted();
+//        update(negotiation);
+//        observable.invokeForEach(l -> l.accepted(negotiation));
+//    }
+//
+//    private void transitionToOffering(ContractNegotiation negotiation) {
+//        negotiation.transitionOffering();
+//        update(negotiation);
+//    }
+//
+//    private void transitionToOffered(ContractNegotiation negotiation, ContractNegotiationAck ack) {
+//        negotiation.transitionOffered();
+//        negotiation.setCorrelationId(ack.getConsumerPid());
+//        update(negotiation);
+//        observable.invokeForEach(l -> l.offered(negotiation));
+//    }
+//
+//    private void transitionToAgreeing(ContractNegotiation negotiation) {
+//        negotiation.transitionAgreeing();
+//        update(negotiation);
+//    }
+//
+//    private void transitionToAgreed(ContractNegotiation negotiation, ContractAgreement agreement) {
+//        negotiation.setContractAgreement(agreement);
+//        negotiation.transitionAgreed();
+//        update(negotiation);
+//        observable.invokeForEach(l -> l.agreed(negotiation));
+//    }
+//
+//    private void transitionToVerifying(ContractNegotiation negotiation) {
+//        negotiation.transitionVerifying();
+//        update(negotiation);
+//    }
+//
+//    private void transitionToVerified(ContractNegotiation negotiation) {
+//        negotiation.transitionVerified();
+//        update(negotiation);
+//        observable.invokeForEach(l -> l.verified(negotiation));
+//    }
+//
+//    private void transitionToFinalizing(ContractNegotiation negotiation) {
+//        negotiation.transitionFinalizing();
+//        update(negotiation);
+//    }
+//
+//    private void transitionToFinalized(ContractNegotiation negotiation) {
+//        negotiation.transitionFinalized();
+//        update(negotiation);
+//        observable.invokeForEach(l -> l.finalized(negotiation));
+//    }
+//
+//    private void transitionToTerminating(ContractNegotiation negotiation, String message) {
+//        negotiation.transitionTerminating(message);
+//        update(negotiation);
+//    }
 
     private void transitionToTerminating(ContractNegotiation negotiation) {
         negotiation.transitionTerminating();

@@ -31,9 +31,9 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
     private final ProtocolWebhookResolver protocolWebhookResolver;	
     private final ContractNegotiationObservable observable;    
     private final ContractNegotiationStore store;
-    private final Clock clock;   
-    private final ProtocolRemoteMessageDispatcher messageDispatcher;    
-    private final Monitor monitor;
+//    private final Clock clock;   
+//    private final ProtocolRemoteMessageDispatcher messageDispatcher;    
+//    private final Monitor monitor;
     
     public ConsumerContractProcessor(EntityRetryProcessFactory entityRetryProcessFactory, EntityRetryProcessConfiguration entityRetryProcessConfiguration, 
     		ProtocolWebhookResolver protocolWebhookResolver, ContractNegotiationObservable observable, 
@@ -46,9 +46,9 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
         this.protocolWebhookResolver = protocolWebhookResolver;
         this.observable = observable;        
     	this.store = store;    
-        this.clock = clock;    
-        this.messageDispatcher = messageDispatcher;       
-        this.monitor = monitor;    	
+//        this.clock = clock;    
+//        this.messageDispatcher = messageDispatcher;       
+//        this.monitor = monitor;    	
     }
 
     public CompletableFuture<StatusResult<Void>> processInitial(ContractNegotiation negotiation) {
@@ -116,30 +116,7 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
                 .execute();
     }    
     
-//    private <T> RetryProcessor<ContractNegotiation, T> dispatch(ProcessRemoteMessage.Builder<?, ?> messageBuilder,
-//            ContractNegotiation negotiation, Class<T> responseType, String name) {
-//		messageBuilder.counterPartyAddress(negotiation.getCounterPartyAddress())
-//		.counterPartyId(negotiation.getCounterPartyId())
-//		.protocol(negotiation.getProtocol())
-//		.processId(Optional.ofNullable(negotiation.getCorrelationId()).orElse(negotiation.getId()));
-//		
-//		if (negotiation.getType() == ContractNegotiation.Type.CONSUMER) {
-//		messageBuilder.consumerPid(negotiation.getId()).providerPid(negotiation.getCorrelationId());
-//		} else {
-//		messageBuilder.providerPid(negotiation.getId()).consumerPid(negotiation.getCorrelationId());
-//		}
-//		
-//		if (negotiation.lastSentProtocolMessage() != null) {
-//		messageBuilder.id(negotiation.lastSentProtocolMessage());
-//		}
-//		
-//		var message = messageBuilder.build();
-//		
-//		negotiation.lastSentProtocolMessage(message.getId());
-//		
-//		return entityRetryProcessFactory.retryProcessor(negotiation)
-//		.doProcess(futureResult(name, (n, v) -> messageDispatcher.dispatch(negotiation.getParticipantContextId(), responseType, message)));
-//	}    
+
     
     private void transitionToRequesting(ContractNegotiation negotiation) {
         negotiation.transitionRequesting();
@@ -175,36 +152,5 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
         observable.invokeForEach(l -> l.accepted(negotiation));
     }   
 
-//    private void transitionToTerminating(ContractNegotiation negotiation, String message) {
-//        negotiation.transitionTerminating(message);
-//        update(negotiation);
-//    }
 
-//    private void transitionToTerminating(ContractNegotiation negotiation) {
-//        negotiation.transitionTerminating();
-//        update(negotiation);
-//    }    
-    
-//    private void transitionToTerminated(ContractNegotiation negotiation, String message) {
-//        negotiation.setErrorDetail(message);
-//        transitionToTerminated(negotiation);
-//    }
-//
-//    private void transitionToTerminated(ContractNegotiation negotiation) {
-//        negotiation.transitionTerminated();
-//        update(negotiation);
-//        observable.invokeForEach(l -> l.terminated(negotiation));
-//    }    
-    
-    
-//    protected StoreResult<Void> update(ContractNegotiation entity) {
-//        return store.save(entity)
-//                .onSuccess(ignored -> {
-//                    var error = entity.getErrorDetail() == null ? "" : ". errorDetail: " + entity.getErrorDetail();
-//
-//                    monitor.debug(() -> "[%s] %s %s is now in state %s%s"
-//                            .formatted(this.getClass().getSimpleName(), entity.getClass().getSimpleName(),
-//                                    entity.getId(), entity.stateAsString(), error));
-//                });
-//    }    
 }
