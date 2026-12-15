@@ -20,7 +20,7 @@ import org.eclipse.edc.connector.controlplane.asset.spi.index.DataAddressResolve
 import org.eclipse.edc.connector.controlplane.policy.spi.store.PolicyArchive;
 import org.eclipse.edc.connector.controlplane.services.spi.protocol.ProtocolRemoteMessageDispatcher;
 import org.eclipse.edc.connector.controlplane.transfer.listener.TransferProcessEventListener;
-import org.eclipse.edc.connector.controlplane.transfer.processors.TransferProcessorsImpl;
+//import org.eclipse.edc.connector.controlplane.transfer.processors.TransferProcessorsImpl;
 import org.eclipse.edc.connector.controlplane.transfer.spi.TransferProcessors;
 import org.eclipse.edc.connector.controlplane.transfer.spi.flow.DataFlowController;
 import org.eclipse.edc.connector.controlplane.transfer.spi.observe.TransferProcessObservable;
@@ -42,6 +42,8 @@ import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.transform.transformer.edc.from.JsonObjectFromDataAddressTransformer;
 import org.eclipse.edc.transform.transformer.edc.to.JsonObjectToDataAddressTransformer;
 import org.eclipse.edc.transform.transformer.edc.to.JsonValueToGenericTypeTransformer;
+
+import org.youdatax.controlp.transfer.processor.TransferProcessorsImpl;
 
 import java.time.Clock;
 import java.util.Collections;
@@ -103,11 +105,17 @@ public class TransferCoreExtension implements ServiceExtension {
     }
 
     @Provider
+//    public TransferProcessors transferProcessors() {
+//        var entityRetryProcessConfiguration = stateMachineConfiguration.entityRetryProcessConfiguration();
+//        var entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, entityRetryProcessConfiguration);
+//        return new TransferProcessorsImpl(policyArchive, entityRetryProcessFactory, dataFlowController, dataAddressStore,
+//                observable, store, monitor.withPrefix("TransferProcessors"), addressResolver, protocolWebhookResolver, messageDispatcher);
+//    }
     public TransferProcessors transferProcessors() {
         var entityRetryProcessConfiguration = stateMachineConfiguration.entityRetryProcessConfiguration();
         var entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, entityRetryProcessConfiguration);
         return new TransferProcessorsImpl(policyArchive, entityRetryProcessFactory, dataFlowController, dataAddressStore,
                 observable, store, monitor.withPrefix("TransferProcessors"), addressResolver, protocolWebhookResolver, messageDispatcher);
-    }
+    }    
 
 }
