@@ -15,12 +15,12 @@
  *
  */
 //package org.eclipse.edc.connector.controlplane.contract;
-package org.eclipse.edc.connector.controlplane.contract;
+package org.youdatax.controlp.contract;
 
 import org.eclipse.edc.connector.controlplane.asset.spi.index.AssetIndex;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.listener.ContractNegotiationEventListener;
-import org.eclipse.edc.connector.controlplane.contract.negotiation.NegotiationProcessorsImpl;
+//import org.eclipse.edc.connector.controlplane.contract.negotiation.NegotiationProcessorsImpl;
 import org.eclipse.edc.connector.controlplane.contract.policy.PolicyEquality;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.NegotiationProcessors;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.observe.ContractNegotiationObservable;
@@ -48,6 +48,8 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.statemachine.StateMachineConfiguration;
+
+import org.youdatax.controlp.contract.processor.NegotiationProcessorsImpl;
 
 import java.time.Clock;
 
@@ -109,11 +111,16 @@ public class ContractCoreExtension implements ServiceExtension {
     }
 
     @Provider
+//    public NegotiationProcessors negotiationProcessors() {
+//        return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
+//                identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
+//        );
+//    }
     public NegotiationProcessors negotiationProcessors() {
         return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
                 identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
         );
-    }
+    }    
 
     private void registerServices(ServiceExtensionContext context) {
         var policyEquality = new PolicyEquality(typeManager);
