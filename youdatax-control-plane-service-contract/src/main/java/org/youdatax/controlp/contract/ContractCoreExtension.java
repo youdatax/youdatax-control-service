@@ -14,17 +14,23 @@
  *       Microsoft Corporation - improvements
  *
  */
-//package org.eclipse.edc.connector.controlplane.contract;
-package org.youdatax.controlp.contract;
+
+package org.eclipse.edc.connector.controlplane.contract;
 
 import org.eclipse.edc.connector.controlplane.asset.spi.index.AssetIndex;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.listener.ContractNegotiationEventListener;
-//import org.eclipse.edc.connector.controlplane.contract.negotiation.NegotiationProcessorsImpl;
+import org.eclipse.edc.connector.controlplane.contract.negotiation.ContractNegotiationApprovalGuard;
+import org.eclipse.edc.connector.controlplane.contract.negotiation.ContractNegotiationPendingGuardRegistryImpl;
+import org.eclipse.edc.connector.controlplane.contract.negotiation.NegotiationProcessorsImpl;
+import org.eclipse.edc.connector.controlplane.contract.policy.AgreementRetirementValidator;
 import org.eclipse.edc.connector.controlplane.contract.policy.PolicyEquality;
+import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ContractNegotiationPendingGuardRegistry;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.NegotiationProcessors;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.observe.ContractNegotiationObservable;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.store.ContractNegotiationStore;
+import org.eclipse.edc.connector.controlplane.contract.spi.offer.store.ContractDefinitionStore;
+import org.eclipse.edc.connector.controlplane.contract.spi.policy.ApprovalContractNegotiationPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiation;
@@ -32,9 +38,9 @@ import org.eclipse.edc.connector.controlplane.contract.spi.validation.ContractVa
 import org.eclipse.edc.connector.controlplane.contract.validation.ContractValidationServiceImpl;
 import org.eclipse.edc.connector.controlplane.policy.contract.ContractExpiryCheckFunction;
 import org.eclipse.edc.connector.controlplane.services.spi.protocol.ProtocolRemoteMessageDispatcher;
+import org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorContext;
 import org.eclipse.edc.participantcontext.spi.identity.ParticipantIdentityResolver;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
-import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
 import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.protocol.spi.ProtocolWebhookResolver;
 import org.eclipse.edc.runtime.metamodel.annotation.Configuration;
@@ -48,27 +54,22 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.statemachine.StateMachineConfiguration;
-import org.eclipse.edc.statemachine.retry.EntityRetryProcessConfiguration;
-import org.eclipse.edc.statemachine.retry.EntityRetryProcessFactory;
-import org.youdatax.controlp.contract.processor.NegotiationProcessorsImpl;
-import org.youdatax.controlp.contract.processor.ConsumerContractProcessor;
-import org.youdatax.controlp.contract.processor.ProviderContractProcessor;
 
 import java.time.Clock;
 
 import static org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext.CATALOG_SCOPE;
+import static org.eclipse.edc.connector.controlplane.contract.spi.policy.ApprovalContractNegotiationPolicyContext.APPROVAL_SCOPE;
 import static org.eclipse.edc.connector.controlplane.contract.spi.policy.ContractNegotiationPolicyContext.NEGOTIATION_SCOPE;
 import static org.eclipse.edc.connector.controlplane.contract.spi.policy.TransferProcessPolicyContext.TRANSFER_SCOPE;
 import static org.eclipse.edc.connector.controlplane.policy.contract.ContractExpiryCheckFunction.CONTRACT_EXPIRY_EVALUATION_KEY;
 import static org.eclipse.edc.jsonld.spi.PropertyAndTypeNames.ODRL_USE_ACTION_ATTRIBUTE;
 
 @Provides({
-        ContractValidationService.class
+        ContractValidationService.class, ContractNegotiationPendingGuardRegistry.class
 })
 @Extension(value = ContractCoreExtension.NAME)
-//public class ContractCoreExtension implements ServiceExtension {
 public class ContractCoreExtension implements ServiceExtension {
-	
+
     public static final String NAME = "Contract Core";
 
     @Configuration(context = "edc.negotiation")
@@ -87,13 +88,13 @@ public class ContractCoreExtension implements ServiceExtension {
     @Inject
     private TypeManager typeManager;
     @Inject
-    private RuleBindingRegistry ruleBindingRegistry;
-    @Inject
     private ContractNegotiationObservable observable;
     @Inject
     private ProtocolWebhookResolver protocolWebhookResolver;
     @Inject
     private ContractNegotiationStore store;
+    @Inject
+    private ContractDefinitionStore contractDefinitionStore;
     @Inject
     private ParticipantIdentityResolver identityResolver;
     @Inject
@@ -110,31 +111,16 @@ public class ContractCoreExtension implements ServiceExtension {
         policyEngine.registerScope(CATALOG_SCOPE, CatalogPolicyContext.class);
         policyEngine.registerScope(NEGOTIATION_SCOPE, ContractNegotiationPolicyContext.class);
         policyEngine.registerScope(TRANSFER_SCOPE, TransferProcessPolicyContext.class);
+        policyEngine.registerScope(APPROVAL_SCOPE, ApprovalContractNegotiationPolicyContext.class);
         registerServices(context);
     }
 
     @Provider
-//    public NegotiationProcessors negotiationProcessors() {
-//        return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
-//                identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
-//        );
-//    }
     public NegotiationProcessors negotiationProcessors() {
-    	EntityRetryProcessFactory entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, stateMachineConfiguration.entityRetryProcessConfiguration());
-    	
-    	ConsumerContractProcessor consumerContractProcessor=new ConsumerContractProcessor(entityRetryProcessFactory, 
-        		protocolWebhookResolver, observable, store, clock, messageDispatcher, monitor);
-    	ProviderContractProcessor providerContractProcessor=new ProviderContractProcessor(entityRetryProcessFactory, protocolWebhookResolver, 
-    			identityResolver, observable, store, messageDispatcher, clock, monitor);
-    	
-    	NegotiationProcessorsImpl contractProcessor= new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
+        return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
                 identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
         );
-    	contractProcessor.setConsumerProcessor(consumerContractProcessor);
-    	contractProcessor.setProviderProcessor(providerContractProcessor);
-    	
-        return contractProcessor;
-    }    
+    }
 
     private void registerServices(ServiceExtensionContext context) {
         var policyEquality = new PolicyEquality(typeManager);
@@ -142,12 +128,22 @@ public class ContractCoreExtension implements ServiceExtension {
         context.registerService(ContractValidationService.class, validationService);
 
         // bind/register rule to evaluate contract expiry
-        ruleBindingRegistry.bind(ODRL_USE_ACTION_ATTRIBUTE, TRANSFER_SCOPE);
-        ruleBindingRegistry.bind(CONTRACT_EXPIRY_EVALUATION_KEY, TRANSFER_SCOPE);
+        policyEngine.bindScope(ODRL_USE_ACTION_ATTRIBUTE, TRANSFER_SCOPE);
+        policyEngine.bindScope(CONTRACT_EXPIRY_EVALUATION_KEY, TRANSFER_SCOPE);
+
+        // bind the use action to the approval scope, so that permissions are not filtered out when evaluating approval
+        policyEngine.bindScope(ODRL_USE_ACTION_ATTRIBUTE, APPROVAL_SCOPE);
 
         policyEngine.registerFunction(TransferProcessPolicyContext.class, Permission.class, CONTRACT_EXPIRY_EVALUATION_KEY,
                 new ContractExpiryCheckFunction<>());
 
+        policyEngine.registerPreValidator(TransferProcessPolicyContext.class, new AgreementRetirementValidator<>());
+        policyEngine.registerPreValidator(PolicyMonitorContext.class, new AgreementRetirementValidator<>());
+
         observable.registerListener(new ContractNegotiationEventListener(eventRouter));
+
+        var pendingGuardRegistry = new ContractNegotiationPendingGuardRegistryImpl();
+        pendingGuardRegistry.register(new ContractNegotiationApprovalGuard(policyEngine, assetIndex, contractDefinitionStore, monitor));
+        context.registerService(ContractNegotiationPendingGuardRegistry.class, pendingGuardRegistry);
     }
 }
