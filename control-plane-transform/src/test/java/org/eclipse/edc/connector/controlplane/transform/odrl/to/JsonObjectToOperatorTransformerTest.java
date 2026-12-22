@@ -26,7 +26,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.ID;
-import static org.eclipse.edc.policy.model.OdrlNamespace.ODRL_SCHEMA;
+import static org.eclipse.edc.jsonld.spi.PropertyAndTypeNames.ODRL_SCHEMA;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -52,6 +52,15 @@ class JsonObjectToOperatorTransformerTest {
         var operator = transformer.transform(jsonOperator, context);
 
         assertThat(operator).isEqualTo(Operator.EQ);
+    }
+
+    @Test
+    void shouldTransformIsPartOf() {
+        var jsonOperator = jsonFactory.createObjectBuilder().add(ID, ODRL_SCHEMA + "isPartOf").build();
+
+        var operator = transformer.transform(jsonOperator, context);
+
+        assertThat(operator).isEqualTo(Operator.IS_PART_OF);
     }
 
     @Test

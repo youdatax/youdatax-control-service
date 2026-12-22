@@ -18,16 +18,9 @@ plugins {
 }
 
 dependencies {
-    api(project(":spi:common:json-ld-spi"))
-    api(project(":spi:common:policy-engine-spi"))
-    api(project(":spi:common:protocol-spi"))
-    api(project(":spi:control-plane:asset-spi"))
-    api(project(":spi:control-plane:catalog-spi"))
-    api(project(":spi:control-plane:contract-spi"))
-    api(project(":spi:control-plane:control-plane-spi"))
+    api(project(":spi:control-plane-spi"))
 
-    implementation(project(":core:common:lib:state-machine-lib"))
-    implementation(project(":core:control-plane:lib:control-plane-policies-lib"))
+    implementation(project(":core:control-plane:lib:control-plane-lib"))
     implementation(libs.opentelemetry.instrumentation.annotations)
 
     testImplementation(project(":core:common:junit"))

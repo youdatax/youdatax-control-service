@@ -15,6 +15,7 @@
 package org.eclipse.edc.controlplane.contract.negotiation.tasks;
 
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ContractNegotiationPendingGuard;
+import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ContractNegotiationPendingGuardRegistry;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.NegotiationProcessors;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.observe.ContractNegotiationObservable;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.store.ContractNegotiationStore;
@@ -28,13 +29,16 @@ import org.eclipse.edc.runtime.metamodel.annotation.Provider;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
 import java.time.Clock;
 
+import static org.eclipse.edc.controlplane.StateMachineFeature.FEATURE_KEY;
+import static org.eclipse.edc.controlplane.StateMachineFeature.TASK;
 import static org.eclipse.edc.controlplane.contract.negotiation.tasks.ContractNegotiationTaskExtension.NAME;
 
-@Extension(NAME)
+@Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = TASK)
 public class ContractNegotiationTaskExtension implements ServiceExtension {
 
     public static final String NAME = "Contract Negotiation Task Extension";
@@ -45,6 +49,8 @@ public class ContractNegotiationTaskExtension implements ServiceExtension {
     @Inject
     private ContractNegotiationPendingGuard pendingGuard;
     @Inject
+    private ContractNegotiationPendingGuardRegistry pendingGuardRegistry;
+    @Inject
     private Monitor monitor;
     @Inject
     private TaskService taskService;
@@ -54,6 +60,8 @@ public class ContractNegotiationTaskExtension implements ServiceExtension {
     private Clock clock;
     @Inject
     private ContractNegotiationObservable contractNegotiationObservable;
+    @Inject
+    private Telemetry telemetry;
 
 
     @Override
@@ -69,8 +77,9 @@ public class ContractNegotiationTaskExtension implements ServiceExtension {
                 .clock(clock)
                 .store(contractNegotiationStore)
                 .transactionContext(transactionContext)
-                .pendingGuard(pendingGuard)
+                .pendingGuard(negotiation -> pendingGuard.test(negotiation) || pendingGuardRegistry.test(negotiation))
                 .monitor(monitor)
+                .telemetry(telemetry)
                 .build();
     }
 }

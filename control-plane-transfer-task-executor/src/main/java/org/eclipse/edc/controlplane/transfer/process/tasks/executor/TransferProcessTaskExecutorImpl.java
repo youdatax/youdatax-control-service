@@ -32,8 +32,10 @@ import org.eclipse.edc.controlplane.transfer.spi.tasks.SignalDataflowStarted;
 import org.eclipse.edc.controlplane.transfer.spi.tasks.SuspendDataFlow;
 import org.eclipse.edc.controlplane.transfer.spi.tasks.TerminateDataFlow;
 import org.eclipse.edc.controlplane.transfer.spi.tasks.TransferProcessTaskPayload;
+import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.response.StatusResult;
+import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
 import java.time.Clock;
@@ -60,6 +62,7 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
     private TransferProcessors transferProcessors;
     private Monitor monitor;
     private Clock clock = Clock.systemUTC();
+    private Telemetry telemetry = new Telemetry();
 
     private TransferProcessTaskExecutorImpl() {
         registerStateHandlers();
@@ -86,7 +89,8 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
         var task = Task.Builder.newInstance().at(clock.millis())
                 .payload(payload)
                 .build();
-        taskService.create(task);
+        taskService.create(task)
+                .orElseThrow(f -> new EdcException("Failed to create task: " + f.getFailureDetail()));
     }
 
     private StatusResult<Void> handleTask(TransferProcessTaskPayload task) {
@@ -126,14 +130,33 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
                 return StatusResult.success();
             }
 
-            if (pendingGuard.test(transferProcess)) {
-                monitor.debug("Skipping '%s' for transfer process with id '%s' due matched guard".formatted(expectedState, transferId));
+            // the task continues the trace of the transfer process, as the poll-based state machine does
+            var result = telemetry.executeWithTraceContext(() -> process(transferProcess, handler, expectedState), transferProcess);
+            if (result.conflict()) {
+                // another writer has already moved the transfer process on, and the new state has its own task: drop this one
+                monitor.debug("Skipping transfer process with id '%s', it was changed concurrently: %s".formatted(transferProcess.getId(), result.getFailureDetail()));
                 return StatusResult.success();
             }
-
-            return handler.function.apply(transferProcess);
+            return result;
         });
 
+    }
+
+    private StatusResult<Void> process(TransferProcess transferProcess, Handler handler, TransferProcessStates expectedState) {
+        if (pendingGuard.test(transferProcess)) {
+            monitor.debug("Holding '%s' for transfer process with id '%s' due matched guard".formatted(expectedState, transferProcess.getId()));
+            return hold(transferProcess);
+        }
+        return handler.function.apply(transferProcess);
+    }
+
+    /**
+     * Marks the transfer process held by the pending guard as pending, as the polling state machine does: it is not
+     * processed until the guard owner releases it.
+     */
+    private StatusResult<Void> hold(TransferProcess process) {
+        process.setPending(true);
+        return StatusResult.from(store.save(process));
     }
 
     private StatusResult<Void> handlePrepareTransfer(TransferProcess process) {
@@ -145,29 +168,29 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
                 }
             });
         } else {
-            return invokeProcessor(process, transferProcessors::processProviderInitial).onSuccess(v -> {
+            return terminateOnFatalError(process, invokeProcessor(process, transferProcessors::processProviderInitial).onSuccess(v -> {
                 if (process.getState() == STARTING.code()) {
                     var task = baseBuilder(SendTransferStart.Builder.newInstance(), process).build();
                     storeTask(task);
                 }
-            });
+            }));
         }
     }
 
     private StatusResult<Void> handleSendStartMessage(TransferProcess process) {
-        return invokeProcessor(process, transferProcessors::processStarting);
+        return invokeProcessorTerminatingOnFatalError(process, transferProcessors::processStarting);
     }
 
     private StatusResult<Void> handleSignalStartedDataflow(TransferProcess process) {
-        return invokeProcessor(process, transferProcessors::processStartupRequested);
+        return invokeProcessorTerminatingOnFatalError(process, transferProcessors::processStartupRequested);
     }
 
     private StatusResult<Void> handleSuspendDataflow(TransferProcess process) {
-        return invokeProcessor(process, transferProcessors::processSuspending);
+        return invokeProcessorTerminatingOnFatalError(process, transferProcessors::processSuspending);
     }
 
     private StatusResult<Void> handleResumeDataflow(TransferProcess process) {
-        return invokeProcessor(process, transferProcessors::processResuming);
+        return invokeProcessorTerminatingOnFatalError(process, transferProcessors::processResuming);
     }
 
     private StatusResult<Void> handleTerminateDataflow(TransferProcess process) {
@@ -175,7 +198,7 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
     }
 
     private StatusResult<Void> handleCompleteDataflow(TransferProcess process) {
-        return invokeProcessor(process, transferProcessors::processCompleting);
+        return invokeProcessorTerminatingOnFatalError(process, transferProcessors::processCompleting);
     }
 
     private StatusResult<Void> handleSendRequest(TransferProcess process) {
@@ -194,8 +217,22 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
         try {
             return processor.apply(transferProcess).get();
         } catch (Exception e) {
+            monitor.severe("Failed to invoke processor: %s".formatted(e.getMessage()), e);
             return StatusResult.failure(FATAL_ERROR, "Failed to invoke processor: %s".formatted(e.getMessage()));
         }
+    }
+
+    private StatusResult<Void> invokeProcessorTerminatingOnFatalError(TransferProcess process, Function<TransferProcess, CompletableFuture<StatusResult<Void>>> processor) {
+        return terminateOnFatalError(process, invokeProcessor(process, processor));
+    }
+
+    private StatusResult<Void> terminateOnFatalError(TransferProcess process, StatusResult<Void> result) {
+        return result.onFailure(f -> {
+            if (f.isFatal()) {
+                var task = baseBuilder(TerminateDataFlow.Builder.newInstance(), process).build();
+                storeTask(task);
+            }
+        });
     }
 
     protected <T extends ProcessTaskPayload, B extends ProcessTaskPayload.Builder<T, B>> B baseBuilder(B builder, TransferProcess transferProcess) {
@@ -261,6 +298,11 @@ public class TransferProcessTaskExecutorImpl implements TransferProcessTaskExecu
 
         public Builder clock(Clock clock) {
             manager.clock = clock;
+            return this;
+        }
+
+        public Builder telemetry(Telemetry telemetry) {
+            manager.telemetry = telemetry;
             return this;
         }
     }

@@ -36,17 +36,20 @@ import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.Transf
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferStartMessage;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferSuspensionMessage;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferTerminationMessage;
+import org.eclipse.edc.controlplane.ProtocolRemoteMessage;
 import org.eclipse.edc.participant.spi.ParticipantAgent;
+import org.eclipse.edc.participantcontext.spi.identity.ParticipantIdentityResolver;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
-import org.eclipse.edc.policy.context.request.spi.RequestTransferProcessPolicyContext;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
+import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.ServiceResult;
+import org.eclipse.edc.spi.result.StoreFailure;
 import org.eclipse.edc.spi.result.StoreResult;
-import org.eclipse.edc.spi.types.domain.message.RemoteMessage;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -54,7 +57,11 @@ import java.util.function.Function;
 import static java.lang.String.format;
 import static java.util.stream.Collectors.joining;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.CONSUMER;
+import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.PROVIDER;
+import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.REQUESTING;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.RESUMED;
+import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.STARTING;
+import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.STARTUP_REQUESTED;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.SUSPENDED;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 
@@ -70,6 +77,7 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
     private final DataFlowController dataFlowController;
     private final DataAddressStore dataAddressStore;
     private final TransferProcessProviderFactory transferProcessProviderFactory;
+    private final ParticipantIdentityResolver identityResolver;
 
     public TransferProcessProtocolServiceImpl(TransferProcessStore transferProcessStore,
                                               TransactionContext transactionContext,
@@ -79,7 +87,8 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
                                               TransferProcessObservable observable,
                                               Monitor monitor,
                                               DataFlowController dataFlowController, DataAddressStore dataAddressStore,
-                                              TransferProcessProviderFactory transferProcessProviderFactory) {
+                                              TransferProcessProviderFactory transferProcessProviderFactory,
+                                              ParticipantIdentityResolver identityResolver) {
         this.transferProcessStore = transferProcessStore;
         this.transactionContext = transactionContext;
         this.negotiationStore = negotiationStore;
@@ -90,82 +99,83 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         this.dataFlowController = dataFlowController;
         this.dataAddressStore = dataAddressStore;
         this.transferProcessProviderFactory = transferProcessProviderFactory;
+        this.identityResolver = identityResolver;
     }
 
     @Override
     @WithSpan
     @NotNull
     public ServiceResult<TransferProcess> notifyRequested(ParticipantContext participantContext, TransferRequestMessage message, TokenRepresentation tokenRepresentation) {
-        return transactionContext.execute(() -> fetchContractAgreement(participantContext, message)
+        return transactionContext.execute(() -> fetchContractAgreement(participantContext, message))
                 .compose(contractAgreement -> verifyRequest(participantContext, tokenRepresentation, message, contractAgreement))
-                .compose(context -> requestedAction(participantContext, message, context)));
+                .compose(context -> transactionContext.execute(() -> requestedAction(participantContext, message, context)));
     }
 
     @Override
     @WithSpan
     @NotNull
     public ServiceResult<TransferProcess> notifyStarted(ParticipantContext participantContext, TransferStartMessage message, TokenRepresentation tokenRepresentation) {
-        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getProcessId())
-                .compose(context -> verifyRequest(participantContext, tokenRepresentation, message, context.agreement()))
-                .compose(context -> onMessageDo(message, transferProcess -> startedAction(message, transferProcess)))
-        );
+        return verifyMessageOnTransferProcess(participantContext, message, tokenRepresentation)
+                .compose(context -> transactionContext.execute(() -> onMessageDo(message, transferProcess -> startedAction(message, transferProcess))));
     }
 
     @Override
     @WithSpan
     @NotNull
     public ServiceResult<TransferProcess> notifyCompleted(ParticipantContext participantContext, TransferCompletionMessage message, TokenRepresentation tokenRepresentation) {
-        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getProcessId())
-                .compose(context -> verifyRequest(participantContext, tokenRepresentation, message, context.agreement()))
-                .compose(i -> onMessageDo(message, transferProcess -> completedAction(message, transferProcess)))
-        );
+        return verifyMessageOnTransferProcess(participantContext, message, tokenRepresentation)
+                .compose(context -> transactionContext.execute(() -> onMessageDo(message, transferProcess -> completedAction(message, transferProcess))));
     }
 
     @Override
     @WithSpan
     @NotNull
     public ServiceResult<TransferProcess> notifySuspended(ParticipantContext participantContext, TransferSuspensionMessage message, TokenRepresentation tokenRepresentation) {
-        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getProcessId())
-                .compose(context -> verifyRequest(participantContext, tokenRepresentation, message, context.agreement()))
-                .compose(i -> onMessageDo(message, transferProcess -> suspendedAction(message, transferProcess)))
-        );
+        return verifyMessageOnTransferProcess(participantContext, message, tokenRepresentation)
+                .compose(context -> transactionContext.execute(() -> onMessageDo(message, transferProcess -> suspendedAction(message, transferProcess))));
     }
 
     @Override
     @WithSpan
     @NotNull
     public ServiceResult<TransferProcess> notifyTerminated(ParticipantContext participantContext, TransferTerminationMessage message, TokenRepresentation tokenRepresentation) {
-        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getProcessId())
-                .compose(context -> verifyRequest(participantContext, tokenRepresentation, message, context.agreement()))
-                .compose(i -> onMessageDo(message, transferProcess -> terminatedAction(message, transferProcess)))
-        );
+        return verifyMessageOnTransferProcess(participantContext, message, tokenRepresentation)
+                .compose(context -> transactionContext.execute(() -> onMessageDo(message, transferProcess -> terminatedAction(message, transferProcess))));
     }
 
     @Override
     @WithSpan
     @NotNull
     public ServiceResult<TransferProcess> findById(ParticipantContext participantContext, TransferProcessRequestMessage message, TokenRepresentation tokenRepresentation) {
-
-        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getTransferProcessId())
+        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getTransferProcessId()))
                 .compose(context -> verifyRequest(participantContext, tokenRepresentation, message, context.agreement())
-                        .map(it -> context.transferProcess()))
-        );
+                        .map(it -> context.transferProcess()));
+    }
+
+    /**
+     * Verifies the token of a message about an existing transfer process against the policy of its agreement, both
+     * read in a short transaction. See {@link #verifyRequest}.
+     */
+    private ServiceResult<ClaimTokenContext> verifyMessageOnTransferProcess(ParticipantContext participantContext, TransferRemoteMessage message, TokenRepresentation tokenRepresentation) {
+        return transactionContext.execute(() -> fetchRequestContext(participantContext, message.getProcessId()))
+                .compose(context -> verifyRequest(participantContext, tokenRepresentation, message, context.agreement()));
     }
 
     @NotNull
     private ServiceResult<TransferProcess> requestedAction(ParticipantContext participantContext, TransferRequestMessage message, ClaimTokenContext context) {
         var transferType = message.getTransferType();
-        var supportedTransferTypes = dataFlowController.transferTypesFor(context.agreement().getAssetId());
+        var agreement = context.agreement();
+        var supportedTransferTypes = dataFlowController.transferTypesFor(agreement.getParticipantContextId(), agreement.getAssetId());
         if (!supportedTransferTypes.contains(transferType)) {
             return ServiceResult.badRequest("TransferType %s is not supported".formatted(transferType));
         }
 
         var validationResult = contractValidationService.validateAgreement(context.participantAgent(), context.agreement());
         if (validationResult.failed()) {
-            return ServiceResult.conflict(format("Cannot process %s because %s", message.getClass().getSimpleName(), "agreement not found or not valid"));
+            return ServiceResult.badRequest(format("Cannot process %s because %s", message.getClass().getSimpleName(), "agreement not found or not valid"));
         }
 
-        var existingTransferProcess = transferProcessStore.findForCorrelationId(message.getConsumerPid());
+        var existingTransferProcess = findRequestedBy(participantContext, message.getConsumerPid(), agreement);
         if (existingTransferProcess != null) {
             return ServiceResult.success(existingTransferProcess);
         }
@@ -224,7 +234,6 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
                     : StoreResult.success();
 
             transferProcess.protocolMessageReceived(message.getId());
-            transferProcess.setContentDataAddress(message.getDataAddress());
             transferProcess.transitionStartupRequested();
             return dataAddressStorage
                     .compose(i -> update(transferProcess))
@@ -233,7 +242,7 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
                     .map(i -> transferProcess);
         }
 
-        return ServiceResult.conflict(format("Cannot process %s because %s", message.getClass().getSimpleName(), "transfer cannot be started"));
+        return rejectOrRetryLater(message, transferProcess, "transfer cannot be started", isIn(transferProcess, CONSUMER, REQUESTING));
     }
 
     @NotNull
@@ -241,12 +250,11 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         if (transferProcess.canBeCompleted()) {
             transferProcess.protocolMessageReceived(message.getId());
             transferProcess.transitionCompletingRequested();
-            update(transferProcess);
             // this is not completed yet, just requested - the actual completion will happen later
-            observable.invokeForEach(l -> l.completingRequested(transferProcess));
-            return ServiceResult.success(transferProcess);
+            return ServiceResult.from(update(transferProcess).onSuccess(i -> observable.invokeForEach(l -> l.completingRequested(transferProcess))))
+                    .map(i -> transferProcess);
         } else {
-            return ServiceResult.conflict(format("Cannot process %s because %s", message.getClass().getSimpleName(), "transfer cannot be completed"));
+            return rejectOrRetryLater(message, transferProcess, "transfer cannot be completed", isIn(transferProcess, CONSUMER, STARTUP_REQUESTED));
         }
     }
 
@@ -256,12 +264,11 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
             var reason = message.getReason().stream().map(Object::toString).collect(joining(", "));
             transferProcess.transitionSuspendingRequested(reason);
             transferProcess.protocolMessageReceived(message.getId());
-            update(transferProcess);
-            observable.invokeForEach(l -> l.suspendingRequested(transferProcess));
-
-            return ServiceResult.success(transferProcess);
+            return ServiceResult.from(update(transferProcess).onSuccess(i -> observable.invokeForEach(l -> l.suspendingRequested(transferProcess))))
+                    .map(i -> transferProcess);
         } else {
-            return ServiceResult.conflict(format("Cannot process %s because %s", message.getClass().getSimpleName(), "transfer cannot be suspended"));
+            return rejectOrRetryLater(message, transferProcess, "transfer cannot be suspended",
+                    isIn(transferProcess, PROVIDER, STARTING) || isIn(transferProcess, CONSUMER, STARTUP_REQUESTED));
         }
     }
 
@@ -270,17 +277,16 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
         if (transferProcess.canBeTerminated()) {
             transferProcess.transitionTerminatingRequested(message.getReason());
             transferProcess.protocolMessageReceived(message.getId());
-            update(transferProcess);
-            observable.invokeForEach(l -> l.terminatingRequested(transferProcess));
-            return ServiceResult.success(transferProcess);
+            return ServiceResult.from(update(transferProcess).onSuccess(i -> observable.invokeForEach(l -> l.terminatingRequested(transferProcess))))
+                    .map(i -> transferProcess);
         } else {
-            return ServiceResult.conflict(format("Cannot process %s because %s", message.getClass().getSimpleName(), "transfer cannot be terminated"));
+            return ServiceResult.badRequest(format("Cannot process %s because %s", message.getClass().getSimpleName(), "transfer cannot be terminated"));
         }
     }
 
     private ServiceResult<ContractAgreement> fetchContractAgreement(ParticipantContext participantContext, TransferRequestMessage message) {
-        return Optional.ofNullable(findAgreement(participantContext, message.getContractId()))
-                .filter(agreement -> participantContext.getParticipantContextId().equals(agreement.getParticipantContextId()))
+        return Optional.ofNullable(findAgreement(participantContext, message.getContractId(), message.getProtocol()))
+                .filter(agreement -> participantContext.getId().equals(agreement.getParticipantContextId()))
                 .map(ServiceResult::success)
                 .orElseGet(() -> ServiceResult.notFound(format("Cannot process %s because %s", message.getClass().getSimpleName(), "agreement not found or not valid")));
     }
@@ -291,20 +297,50 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
             return notFound(transferProcessId);
         }
 
-        if (!participantContext.getParticipantContextId().equals(transferProcess.getParticipantContextId())) {
+        if (!participantContext.getId().equals(transferProcess.getParticipantContextId())) {
             return notFound(transferProcess.getId());
         }
 
-        var agreement = negotiationStore.findContractAgreement(transferProcess.getContractId());
+        var agreement = negotiationStore.findContractAgreement(participantContext.getId(), transferProcess.getContractId());
         if (agreement == null) {
             return ServiceResult.notFound(format("No transfer process with id %s found", transferProcess.getId()));
         }
         return ServiceResult.success(new TransferMessageContext(agreement, transferProcess));
     }
 
-    private ServiceResult<ClaimTokenContext> verifyRequest(ParticipantContext participantContext, TokenRepresentation tokenRepresentation, RemoteMessage message, ContractAgreement contractAgreement) {
-        var result = protocolTokenValidator.verify(participantContext, tokenRepresentation, RequestTransferProcessPolicyContext::new, contractAgreement.getPolicy(), message);
+    /**
+     * Rejects a message that is not valid in the current state of the transfer process, unless the transfer process is
+     * not ready for it yet: it is still in the state in which it sends its own preceding message, and the counter-party's
+     * message arrived before the acknowledgement of that message (e.g. the acknowledgement was lost or is still on its
+     * way), or it is still in the state in which it finishes processing the counter-party's preceding message (e.g. the
+     * consumer notifying its data plane of the start). The message can be processed once the transfer process moved on,
+     * so the counter-party can retry it.
+     */
+    private ServiceResult<TransferProcess> rejectOrRetryLater(TransferRemoteMessage message, TransferProcess transferProcess, String reason,
+                                                              boolean notReadyYet) {
+        if (notReadyYet) {
+            return ServiceResult.unavailable(format("Cannot process %s yet because the transfer process is %s", message.getClass().getSimpleName(), transferProcess.stateAsString()));
+        }
+        return ServiceResult.badRequest(format("Cannot process %s because %s", message.getClass().getSimpleName(), reason));
+    }
+
+    private boolean isIn(TransferProcess transferProcess, TransferProcess.Type type, TransferProcessStates... states) {
+        return transferProcess.getType() == type && transferProcess.currentStateIsOneOf(states);
+    }
+
+    /**
+     * The token is verified outside any transaction: verification makes remote calls (DID resolution, the presentation
+     * request to the counter-party's credential service), and an enclosing transaction would keep a database connection
+     * checked out, idle, for their whole duration. What the verification needs is read in a short transaction before,
+     * the message is processed in another one after, which leases the transfer process.
+     */
+    private ServiceResult<ClaimTokenContext> verifyRequest(ParticipantContext participantContext, TokenRepresentation tokenRepresentation, ProtocolRemoteMessage message, ContractAgreement contractAgreement) {
+        var result = protocolTokenValidator.verify(participantContext, tokenRepresentation, contractAgreement.getPolicy(), message);
         if (result.failed()) {
+            if (result.reason() == ServiceFailure.Reason.UNAVAILABLE) {
+                // the verification could not be completed, the counter-party can retry
+                return result.mapFailure();
+            }
             monitor.debug(() -> "Verification Failed: %s".formatted(result.getFailureDetail()));
             return ServiceResult.notFound("Not found");
         }
@@ -323,7 +359,7 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
 
         return transferProcessStore
                 .findByIdAndLease(message.getProcessId())
-                .flatMap(ServiceResult::from)
+                .flatMap(this::leaseResult)
                 .compose(transferProcess -> {
                     if (transferProcess.shouldIgnoreIncomingMessage(message.getId())) {
                         transferProcessStore.breakLease(transferProcess);
@@ -335,9 +371,47 @@ public class TransferProcessProtocolServiceImpl implements TransferProcessProtoc
                 });
     }
 
-    private ContractAgreement findAgreement(ParticipantContext participantContext, String contractId) {
-        var query = queryByParticipantContextId(participantContext.getParticipantContextId())
+    /**
+     * A transfer process that is leased is being modified, e.g. by an earlier delivery of the same message: the
+     * counter-party can retry, and the retry is ignored if the earlier delivery has been processed in the meantime.
+     */
+    private ServiceResult<TransferProcess> leaseResult(StoreResult<TransferProcess> leaseResult) {
+        if (leaseResult.failed() && leaseResult.reason() == StoreFailure.Reason.ALREADY_LEASED) {
+            return ServiceResult.unavailable(leaseResult.getFailureDetail());
+        }
+        return ServiceResult.from(leaseResult);
+    }
+
+    /**
+     * The provider transfer process created by an earlier request with the given consumerPid for the same agreement.
+     * The consumerPid is chosen by the consumer, so the agreement must match too: it has been validated for the
+     * requesting counter-party.
+     */
+    private @Nullable TransferProcess findRequestedBy(ParticipantContext participantContext, String consumerPid, ContractAgreement agreement) {
+        var query = queryByParticipantContextId(participantContext.getId())
+                .filter(Criterion.criterion("correlationId", "=", consumerPid))
+                .filter(Criterion.criterion("type", "=", PROVIDER.name()))
+                .filter(Criterion.criterion("contractId", "=", agreement.getId()))
+                .limit(1)
+                .build();
+        try (var stream = transferProcessStore.findAll(query)) {
+            return stream.findFirst().orElse(null);
+        }
+    }
+
+    /**
+     * An agreement in which the participant context is the provider: only these agreements allow a counter-party to
+     * request a transfer from the participant context.
+     */
+    private @Nullable ContractAgreement findAgreement(ParticipantContext participantContext, String contractId, String protocol) {
+        var participantId = identityResolver.getParticipantId(participantContext.getId(), protocol);
+        if (participantId == null) {
+            return null;
+        }
+        var query = queryByParticipantContextId(participantContext.getId())
                 .filter(Criterion.criterion("agreementId", "=", contractId))
+                .filter(Criterion.criterion("providerId", "=", participantId))
+                .limit(1)
                 .build();
         try (var stream = negotiationStore.queryAgreements(query)) {
             return stream.findFirst().orElse(null);

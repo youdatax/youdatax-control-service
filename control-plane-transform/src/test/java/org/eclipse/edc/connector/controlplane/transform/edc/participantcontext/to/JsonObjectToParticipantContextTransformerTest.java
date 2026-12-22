@@ -15,7 +15,7 @@
 package org.eclipse.edc.connector.controlplane.transform.edc.participantcontext.to;
 
 import org.eclipse.edc.connector.controlplane.transform.edc.to.JsonObjectToDataplaneMetadataTransformer;
-import org.eclipse.edc.jsonld.util.JacksonJsonLd;
+import org.eclipse.edc.json.JsonMapperFactory;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.transform.TypeTransformerRegistryImpl;
@@ -43,12 +43,12 @@ class JsonObjectToParticipantContextTransformerTest {
     @BeforeEach
     void setUp() {
         var transformer = new JsonObjectToParticipantContextTransformer();
-        typeTransformerRegistry = new TypeTransformerRegistryImpl();
+        typeTransformerRegistry = new TypeTransformerRegistryImpl(mock());
         typeTransformerRegistry.register(new JsonValueToGenericTypeTransformer(typeManager, "test"));
         typeTransformerRegistry.register(transformer);
         typeTransformerRegistry.register(new JsonObjectToDataAddressTransformer());
         typeTransformerRegistry.register(new JsonObjectToDataplaneMetadataTransformer());
-        when(typeManager.getMapper("test")).thenReturn(JacksonJsonLd.createObjectMapper());
+        when(typeManager.getMapper("test")).thenReturn(JsonMapperFactory.defaultJsonMapper());
     }
 
     @Test
@@ -66,7 +66,7 @@ class JsonObjectToParticipantContextTransformerTest {
 
         assertThat(result).isSucceeded()
                 .satisfies(participantContext -> {
-                    assertThat(participantContext.getParticipantContextId()).isEqualTo("participant-1");
+                    assertThat(participantContext.getId()).isEqualTo("participant-1");
                     assertThat(participantContext.getIdentity()).isEqualTo("did:example:123");
                     assertThat(participantContext.getProperties()).containsEntry("key1", "value1")
                             .containsEntry("key2", "value2");
@@ -84,7 +84,7 @@ class JsonObjectToParticipantContextTransformerTest {
         var result = typeTransformerRegistry.transform(jsonObject, ParticipantContext.class);
 
         assertThat(result).isSucceeded().satisfies(participantContext -> {
-            assertThat(participantContext.getParticipantContextId()).isNotNull().isNotEmpty();
+            assertThat(participantContext.getId()).isNotNull().isNotEmpty();
             assertThat(participantContext.getProperties()).containsEntry("key1", "value1");
         });
     }
@@ -100,7 +100,7 @@ class JsonObjectToParticipantContextTransformerTest {
         var result = typeTransformerRegistry.transform(jsonObject, ParticipantContext.class);
 
         assertThat(result).isSucceeded().satisfies(participantContext -> {
-            assertThat(participantContext.getParticipantContextId()).isNotNull().isNotEmpty();
+            assertThat(participantContext.getId()).isNotNull().isNotEmpty();
             assertThat(participantContext.getProperties()).isEmpty();
         });
     }
@@ -115,7 +115,7 @@ class JsonObjectToParticipantContextTransformerTest {
         var result = typeTransformerRegistry.transform(jsonObject, ParticipantContext.class);
 
         assertThat(result).isSucceeded().satisfies(participantContext -> {
-            assertThat(participantContext.getParticipantContextId()).isEqualTo("participant-3");
+            assertThat(participantContext.getId()).isEqualTo("participant-3");
             assertThat(participantContext.getProperties()).isEmpty();
         });
 
@@ -149,7 +149,7 @@ class JsonObjectToParticipantContextTransformerTest {
         var result = typeTransformerRegistry.transform(jsonObject, ParticipantContext.class);
 
         assertThat(result).isSucceeded().satisfies(participantContext -> {
-            assertThat(participantContext.getParticipantContextId()).isEqualTo("participant-5");
+            assertThat(participantContext.getId()).isEqualTo("participant-5");
             assertThat(participantContext.getProperties()).containsEntry("simpleKey", "simpleValue")
                     .containsEntry("booleanKey", true);
         });

@@ -16,7 +16,7 @@ package org.eclipse.edc.connector.controlplane.transform.edc.participantcontext.
 
 import jakarta.json.JsonObject;
 import jakarta.json.JsonValue;
-import org.eclipse.edc.jsonld.spi.transformer.AbstractJsonLdTransformer;
+import org.eclipse.edc.jsonld.spi.transformer.JsonLdToModelTransformer;
 import org.eclipse.edc.participantcontext.spi.config.model.ParticipantContextConfiguration;
 import org.eclipse.edc.transform.spi.TransformerContext;
 import org.jetbrains.annotations.NotNull;
@@ -27,7 +27,7 @@ import java.util.function.BiConsumer;
 import static org.eclipse.edc.participantcontext.spi.config.model.ParticipantContextConfiguration.PARTICIPANT_CONTEXT_CONFIG_ENTRIES_IRI;
 import static org.eclipse.edc.participantcontext.spi.config.model.ParticipantContextConfiguration.PARTICIPANT_CONTEXT_CONFIG_PRIVATE_ENTRIES_IRI;
 
-public class JsonObjectToParticipantContextConfigurationTransformer extends AbstractJsonLdTransformer<JsonObject, ParticipantContextConfiguration> {
+public class JsonObjectToParticipantContextConfigurationTransformer extends JsonLdToModelTransformer<JsonObject, ParticipantContextConfiguration> {
     public JsonObjectToParticipantContextConfigurationTransformer() {
         super(JsonObject.class, ParticipantContextConfiguration.class);
     }
@@ -49,7 +49,13 @@ public class JsonObjectToParticipantContextConfigurationTransformer extends Abst
         if (properties != null) {
             var jsonValue = nodeJsonValue(properties);
             if (jsonValue instanceof JsonObject json) {
-                visitProperties(json, (key, value) -> action.accept(key, transformString(value, context)));
+                visitProperties(json, (key, value) -> {
+                    if (value == null || value.getValueType() == JsonValue.ValueType.NULL) {
+                        action.accept(key, null);
+                    } else {
+                        action.accept(key, transformString(value, context));
+                    }
+                });
             } else {
                 context.reportProblem("Expected properties to be a JsonObject");
                 return true;
@@ -57,4 +63,5 @@ public class JsonObjectToParticipantContextConfigurationTransformer extends Abst
         }
         return false;
     }
+
 }

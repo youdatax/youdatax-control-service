@@ -16,17 +16,10 @@ plugins {
 }
 
 dependencies {
-    api(project(":spi:common:protocol-spi"))
-    api(project(":spi:common:transform-spi"))
-    api(project(":spi:control-plane:asset-spi"))
-    api(project(":spi:control-plane:contract-spi"))
-    api(project(":spi:control-plane:control-plane-spi"))
-    api(project(":spi:control-plane:policy-spi"))
-    api(project(":spi:control-plane:transfer-spi"))
+    api(project(":spi:control-plane-spi"))
 
-    implementation(project(":core:common:lib:transform-lib"))
-    implementation(project(":core:common:lib:state-machine-lib"))
-    implementation(project(":core:control-plane:lib:control-plane-transfer-provision-lib"))
+    implementation(project(":core:common:lib:core-lib"))
+    implementation(project(":core:control-plane:lib:control-plane-lib"))
     implementation(libs.opentelemetry.instrumentation.annotations)
     implementation(libs.jakarta.json.api)
 

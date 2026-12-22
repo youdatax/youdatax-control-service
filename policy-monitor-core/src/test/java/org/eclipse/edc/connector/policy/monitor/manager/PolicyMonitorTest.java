@@ -39,6 +39,7 @@ import org.mockito.Mockito;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -121,6 +122,9 @@ class PolicyMonitorTest {
             verify(policyEngine).evaluate(same(policy), captor.capture());
             var policyContext = captor.getValue();
             assertThat(policyContext.contractAgreement()).isSameAs(contractAgreement);
+            assertThat(policyContext.participantContextId()).isEqualTo("participantContextId");
+            assertThat(policyContext.participantAgent().getIdentity()).isEqualTo("consumerId");
+            assertThat(policyContext.participantAgent().getClaims()).containsEntry("claim", "value");
             verify(transferProcessService).terminate(argThat(c -> c.getEntityId().equals("transferProcessId")));
             verify(store).save(argThat(it -> it.getState() == COMPLETED.code()));
         }
@@ -149,10 +153,12 @@ class PolicyMonitorTest {
 
         @Test
         void started_shouldDoNothing_whenPolicyIsValid() {
+            var originalUpdatedAt = 42;
             var entry = PolicyMonitorEntry.Builder.newInstance()
                     .id("transferProcessId")
                     .contractId("contractId")
                     .state(STARTED.code())
+                    .updatedAt(originalUpdatedAt)
                     .build();
             var policy = Policy.Builder.newInstance().build();
 
@@ -165,7 +171,7 @@ class PolicyMonitorTest {
             policyMonitor.monitor(entry);
 
             verify(transferProcessService, never()).terminate(any());
-            verify(store).save(any());
+            verify(store).save(argThat(it -> it.getUpdatedAt() != originalUpdatedAt));
         }
 
         @Test
@@ -223,6 +229,8 @@ class PolicyMonitorTest {
             return ContractAgreement.Builder.newInstance()
                     .providerId("providerId")
                     .consumerId("consumerId")
+                    .participantContextId("participantContextId")
+                    .claims(Map.of("claim", "value"))
                     .assetId("assetIt")
                     .policy(policy)
                     .build();
