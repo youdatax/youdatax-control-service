@@ -61,6 +61,22 @@ public class NegotiationProcessorsImpl implements NegotiationProcessors {
     
     private ConsumerContractProcessor consumerProcessor;
     private ProviderContractProcessor providerProcessor;
+    
+    public ConsumerContractProcessor getConsumerProcessor() {
+    	return this.consumerProcessor;
+    }
+    
+    public void setConsumerProcessor(ConsumerContractProcessor consumerProcessor) {
+    	this.consumerProcessor=consumerProcessor;
+    }
+    
+    public ProviderContractProcessor getProviderProcessor() {
+    	return this.providerProcessor;
+    }
+    
+    public void setProviderProcessor(ProviderContractProcessor providerProcessor) {
+    	this.providerProcessor=providerProcessor;
+    }
 
     public NegotiationProcessorsImpl(Monitor monitor, ProtocolWebhookResolver protocolWebhookResolver,
                                      ContractNegotiationObservable observable, ContractNegotiationStore store,

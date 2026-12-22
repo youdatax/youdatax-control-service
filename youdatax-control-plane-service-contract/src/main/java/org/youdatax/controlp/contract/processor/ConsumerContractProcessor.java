@@ -35,7 +35,7 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
 //    private final ProtocolRemoteMessageDispatcher messageDispatcher;    
 //    private final Monitor monitor;
     
-    public ConsumerContractProcessor(EntityRetryProcessFactory entityRetryProcessFactory, EntityRetryProcessConfiguration entityRetryProcessConfiguration, 
+    public ConsumerContractProcessor(EntityRetryProcessFactory entityRetryProcessFactory,  
     		ProtocolWebhookResolver protocolWebhookResolver, ContractNegotiationObservable observable, 
     		ContractNegotiationStore store, Clock clock, ProtocolRemoteMessageDispatcher messageDispatcher, Monitor monitor) {
        	//this.entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, entityRetryProcessConfiguration);    

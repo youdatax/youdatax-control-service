@@ -48,8 +48,11 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.statemachine.StateMachineConfiguration;
-
+import org.eclipse.edc.statemachine.retry.EntityRetryProcessConfiguration;
+import org.eclipse.edc.statemachine.retry.EntityRetryProcessFactory;
 import org.youdatax.controlp.contract.processor.NegotiationProcessorsImpl;
+import org.youdatax.controlp.contract.processor.ConsumerContractProcessor;
+import org.youdatax.controlp.contract.processor.ProviderContractProcessor;
 
 import java.time.Clock;
 
@@ -117,9 +120,20 @@ public class ContractCoreExtension implements ServiceExtension {
 //        );
 //    }
     public NegotiationProcessors negotiationProcessors() {
-        return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
+    	EntityRetryProcessFactory entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, stateMachineConfiguration.entityRetryProcessConfiguration());
+    	
+    	ConsumerContractProcessor consumerContractProcessor=new ConsumerContractProcessor(entityRetryProcessFactory, 
+        		protocolWebhookResolver, observable, store, clock, messageDispatcher, monitor);
+    	ProviderContractProcessor providerContractProcessor=new ProviderContractProcessor(entityRetryProcessFactory, protocolWebhookResolver, 
+    			identityResolver, observable, store, messageDispatcher, clock, monitor);
+    	
+    	NegotiationProcessorsImpl contractProcessor= new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
                 identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
         );
+    	contractProcessor.setConsumerProcessor(consumerContractProcessor);
+    	contractProcessor.setProviderProcessor(providerContractProcessor);
+    	
+        return contractProcessor;
     }    
 
     private void registerServices(ServiceExtensionContext context) {
