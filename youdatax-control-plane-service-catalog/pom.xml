@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.youdata.controlp</groupId>
   <artifactId>youdata-control-plane-service-catalog</artifactId>
-  <version>0.1.5-SNAPSHOT</version>
+  <version>0.1.6-SNAPSHOT</version>
   <name>yospace-core-control-plane-contract</name>
   <description>yospace-core-control-plane-contract</description>
   
