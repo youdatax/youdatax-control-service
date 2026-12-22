@@ -1,43 +1,155 @@
 package org.youdatax.controlp.transfer.processor;
 
+import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess.Type.PROVIDER;
+import static org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates.RESUMING;
+import static org.eclipse.edc.statemachine.retry.processor.Process.futureResult;
+import static org.eclipse.edc.statemachine.retry.processor.Process.result;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import org.eclipse.edc.connector.controlplane.policy.spi.store.PolicyArchive;
 import org.eclipse.edc.connector.controlplane.services.spi.protocol.ProtocolRemoteMessageDispatcher;
+import org.eclipse.edc.connector.controlplane.transfer.spi.flow.DataFlowController;
 import org.eclipse.edc.connector.controlplane.transfer.spi.observe.TransferProcessObservable;
 import org.eclipse.edc.connector.controlplane.transfer.spi.observe.TransferProcessStartedData;
 import org.eclipse.edc.connector.controlplane.transfer.spi.store.TransferProcessStore;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.DataAddressStore;
+import org.eclipse.edc.connector.controlplane.transfer.spi.types.DataFlowResponse;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess;
+import org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcessStates;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferProcessAck;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferRemoteMessage;
+import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferStartMessage;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.response.StatusResult;
 import org.eclipse.edc.spi.result.StoreResult;
+import org.eclipse.edc.spi.types.domain.DataAddress;
+import org.eclipse.edc.statemachine.retry.EntityRetryProcessFactory;
 
 public class AbstractTransferProcessor {
 
+    private final EntityRetryProcessFactory entityRetryProcessFactory;	
     private final TransferProcessObservable observable;	
-    private final PolicyArchive policyArchive;        
+    private final PolicyArchive policyArchive; 
+    private final DataFlowController dataFlowController;  
     private final TransferProcessStore store;
     private final DataAddressStore dataAddressStore;    
     private final ProtocolRemoteMessageDispatcher messageDispatcher;    
     private final Monitor monitor;	
 
-    public AbstractTransferProcessor(TransferProcessObservable observable, PolicyArchive policyArchive,
-    		TransferProcessStore store, DataAddressStore dataAddressStore,
+    public AbstractTransferProcessor(TransferProcessObservable observable, PolicyArchive policyArchive,EntityRetryProcessFactory entityRetryProcessFactory,
+    		DataFlowController dataFlowController, TransferProcessStore store, DataAddressStore dataAddressStore,
     		ProtocolRemoteMessageDispatcher messageDispatcher, Monitor monitor) {
     	
         this.observable = observable;     
-        this.policyArchive = policyArchive;        
+        this.policyArchive = policyArchive;    
+        this.entityRetryProcessFactory = entityRetryProcessFactory; 
+        this.dataFlowController = dataFlowController;   
         this.store = store;   
         this.dataAddressStore = dataAddressStore;     
         this.messageDispatcher = messageDispatcher;       
         this.monitor = monitor;           
     }
+    
+//    public CompletableFuture<StatusResult<Void>> processResuming(TransferProcess process) {
+//        return entityRetryProcessFactory.retryProcessor(process)
+//                .doProcess(result("Resume DataFlow", (t, c) -> {
+//                    if (t.getState() == TransferProcessStates.RESUMING.code()) {
+//                        return dataFlowController.resume(process).map(DataFlowResponse::getDataAddress);
+//                    }
+//
+//                    return StatusResult.success(null);
+//                }))
+//                .doProcess(result("Eventually store data address", (t, dataAddress) -> {
+//                    if (dataAddress != null) {
+//                        return dataAddressStore.store(dataAddress, t).flatMap(StatusResult::from).map(it -> dataAddress);
+//                    } else {
+//                        return StatusResult.success(null);
+//                    }
+//                }))
+//                .doProcess(futureResult("Dispatch TransferStartMessage to " + process.getCounterPartyAddress(),
+//                        (t, dataAddress) -> {
+//                            if (t.getState() == RESUMING.code() && !t.isDataAddressOwner()) {
+//                                return completedFuture(StatusResult.success(null));
+//                            }
+//
+//                            var messageBuilder = TransferStartMessage.Builder.newInstance()
+//                                    .dataAddress(t.isDataAddressOwner() ? dataAddress : null);
+//                            return dispatch(messageBuilder, t, Object.class);
+//                        })
+//                )
+//                .onSuccess((t, content) -> {
+//                    if (t.getState() == RESUMING.code()) {
+//                        transitionToStarted(t);
+//                    } else {
+//                        t.transitionResumed();
+//                        update(t);
+//                        observable.invokeForEach(l -> l.resumed(t));
+//                    }
+//                })
+//                .onFailure((t, throwable) -> {
+//                    if (t.getState() == RESUMING.code()) {
+//                        t.transitionResuming();
+//                    } else {
+//                        t.transitionResumingRequested();
+//                    }
+//                    t.setErrorDetail(throwable.getMessage());
+//                    update(t);
+//                })
+//                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
+//                .execute();
+//    }
+    public CompletableFuture<StatusResult<Void>> processResuming(TransferProcess process) {
+        return entityRetryProcessFactory.retryProcessor(process)
+                .doProcess(result("Resume DataFlow", (t, c) -> {
+                    if (t.getState() == TransferProcessStates.RESUMING.code()) {
+                        return dataFlowController.resume(process).map(DataFlowResponse::getDataAddress);
+                    }
+
+                    return StatusResult.success(null);
+                }))
+                .doProcess(result("Eventually store data address", (t, dataAddress) -> {
+                    if (dataAddress != null) {
+                        return dataAddressStore.store(dataAddress, t).flatMap(StatusResult::from).map(it -> dataAddress);
+                    } else {
+                        return StatusResult.success(null);
+                    }
+                }))
+                .doProcess(futureResult("Dispatch TransferStartMessage to " + process.getCounterPartyAddress(),
+                        (t, dataAddress) -> {
+                            if (t.getState() == RESUMING.code() && !t.isDataAddressOwner()) {
+                                return completedFuture(StatusResult.success(null));
+                            }else {
+
+                            var messageBuilder = TransferStartMessage.Builder.newInstance()
+                                    .dataAddress(t.isDataAddressOwner() ? (DataAddress) dataAddress : null);
+                            return dispatch(messageBuilder, t, Object.class);
+                            }
+                        })
+                )
+                .onSuccess((t, content) -> {
+                    if (t.getState() == RESUMING.code()) {
+                        transitionToStarted(t);
+                    } else {
+                        t.transitionResumed();
+                        update(t);
+                        observable.invokeForEach(l -> l.resumed(t));
+                    }
+                })
+                .onFailure((t, throwable) -> {
+                    if (t.getState() == RESUMING.code()) {
+                        t.transitionResuming();
+                    } else {
+                        t.transitionResumingRequested();
+                    }
+                    t.setErrorDetail(throwable.getMessage());
+                    update(t);
+                })
+                .onFinalFailure((t, throwable) -> transitionToTerminating(t, throwable.getMessage(), throwable))
+                .execute();
+    }    
  
     protected <T, M extends TransferRemoteMessage, B extends TransferRemoteMessage.Builder<M, B>> CompletableFuture<StatusResult<T>> dispatch(B messageBuilder, TransferProcess process, Class<T> responseType) {
 

@@ -37,7 +37,7 @@ public class ProviderTransferProcessor extends AbstractTransferProcessor{
 			DataFlowController dataFlowController, TransferProcessObservable observable, DataAddressResolver addressResolver,
 			TransferProcessStore store, DataAddressStore dataAddressStore, ProtocolRemoteMessageDispatcher messageDispatcher, Monitor monitor) {
 		
-		super(observable, policyArchive, store, dataAddressStore, messageDispatcher, monitor);
+		super(observable, policyArchive, entityRetryProcessFactory, dataFlowController, store, dataAddressStore, messageDispatcher, monitor);
 		
 		this.policyArchive = policyArchive;		
         this.entityRetryProcessFactory = entityRetryProcessFactory;       
@@ -159,9 +159,9 @@ public class ProviderTransferProcessor extends AbstractTransferProcessor{
         update(process);
     }    
     
-    private void transitionToTerminated(TransferProcess process, Throwable throwable) {
-        transitionToTerminated(process, throwable.getMessage());
-    }
+//    private void transitionToTerminated(TransferProcess process, Throwable throwable) {
+//        transitionToTerminated(process, throwable.getMessage());
+//    }
 
 //    private void transitionToTerminated(TransferProcess process, String message) {
 //        process.setErrorDetail(message);

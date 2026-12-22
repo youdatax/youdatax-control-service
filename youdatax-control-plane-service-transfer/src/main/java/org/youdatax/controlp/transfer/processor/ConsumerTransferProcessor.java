@@ -36,7 +36,7 @@ public class ConsumerTransferProcessor extends AbstractTransferProcessor{
     	                            TransferProcessStore store, DataAddressStore dataAddressStore, 
     	                            ProtocolWebhookResolver protocolWebhookResolver, ProtocolRemoteMessageDispatcher messageDispatcher, Monitor monitor) {
     	
-    	super(observable, policyArchive, store, dataAddressStore, messageDispatcher, monitor);
+    	super(observable, policyArchive, entityRetryProcessFactory, dataFlowController,store, dataAddressStore, messageDispatcher, monitor);
     	
         this.policyArchive = policyArchive;    	
         this.entityRetryProcessFactory = entityRetryProcessFactory;       

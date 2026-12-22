@@ -42,7 +42,8 @@ import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.transform.transformer.edc.from.JsonObjectFromDataAddressTransformer;
 import org.eclipse.edc.transform.transformer.edc.to.JsonObjectToDataAddressTransformer;
 import org.eclipse.edc.transform.transformer.edc.to.JsonValueToGenericTypeTransformer;
-
+import org.youdatax.controlp.transfer.processor.ConsumerTransferProcessor;
+import org.youdatax.controlp.transfer.processor.ProviderTransferProcessor;
 import org.youdatax.controlp.transfer.processor.TransferProcessorsImpl;
 
 import java.time.Clock;
@@ -112,10 +113,19 @@ public class TransferCoreExtension implements ServiceExtension {
 //                observable, store, monitor.withPrefix("TransferProcessors"), addressResolver, protocolWebhookResolver, messageDispatcher);
 //    }
     public TransferProcessors transferProcessors() {
-        var entityRetryProcessConfiguration = stateMachineConfiguration.entityRetryProcessConfiguration();
+    	var entityRetryProcessConfiguration = stateMachineConfiguration.entityRetryProcessConfiguration();
         var entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, entityRetryProcessConfiguration);
-        return new TransferProcessorsImpl(policyArchive, entityRetryProcessFactory, dataFlowController, dataAddressStore,
+        TransferProcessorsImpl transferProcessor=new TransferProcessorsImpl(policyArchive, entityRetryProcessFactory, dataFlowController, dataAddressStore,
                 observable, store, monitor.withPrefix("TransferProcessors"), addressResolver, protocolWebhookResolver, messageDispatcher);
+        
+        ConsumerTransferProcessor consumerTransferProcessor=new ConsumerTransferProcessor(policyArchive, entityRetryProcessFactory,
+                dataFlowController, observable, store, dataAddressStore, protocolWebhookResolver, messageDispatcher, monitor);
+        ProviderTransferProcessor providerTransferProcessor=new ProviderTransferProcessor(policyArchive, entityRetryProcessFactory, 
+    			dataFlowController, observable, addressResolver,store, dataAddressStore, messageDispatcher, monitor);
+        transferProcessor.setConsumerProcessor(consumerTransferProcessor);
+        transferProcessor.setProviderProcessor(providerTransferProcessor);
+        
+        return transferProcessor;
     }    
 
 }

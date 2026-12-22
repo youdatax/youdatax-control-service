@@ -70,6 +70,22 @@ public class TransferProcessorsImpl implements TransferProcessors {
     
     private ConsumerTransferProcessor consumerProcessor;
     private ProviderTransferProcessor providerProcessor;
+    
+    public ConsumerTransferProcessor getConsumerProcessor() {
+    	return this.consumerProcessor;
+    }
+    
+    public void setConsumerProcessor(ConsumerTransferProcessor consumerProcessor) {
+    	this.consumerProcessor=consumerProcessor;
+    }
+    
+    public ProviderTransferProcessor getProviderProcessor() {
+    	return this.providerProcessor;
+    }
+    
+    public void setProviderProcessor(ProviderTransferProcessor providerProcessor) {
+    	this.providerProcessor=providerProcessor;
+    }    
 
     public TransferProcessorsImpl(PolicyArchive policyArchive, EntityRetryProcessFactory entityRetryProcessFactory,
                                   DataFlowController dataFlowController, DataAddressStore dataAddressStore,
