@@ -47,18 +47,20 @@ public class NotifyStartedCommandHandler extends EntityCommandHandler<NotifyStar
             return false;
         }
 
-        entity.transitionStarting();
-
-        if (command.getDataAddress() != null) {
-            var dataAddressStorage = dataAddressStore.store(command.getDataAddress(), entity);
-            return !dataAddressStorage.failed();
+        // the data address is stored first, so that the entity is not transitioned when storing it fails
+        if (command.getDataAddress() != null && dataAddressStore.store(command.getDataAddress(), entity).failed()) {
+            return false;
         }
 
+        entity.transitionStarting();
         return true;
     }
 
     @Override
     public void postActions(TransferProcess entity, NotifyStartedCommand command) {
-        observable.invokeForEach(l -> l.started(entity, TransferProcessStartedData.Builder.newInstance().dataAddress(entity.getContentDataAddress()).build()));
+        observable.invokeForEach(l -> {
+            var dataAddress = dataAddressStore.resolve(entity).orElse(i -> null);
+            l.started(entity, TransferProcessStartedData.Builder.newInstance().dataAddress(dataAddress).build());
+        });
     }
 }

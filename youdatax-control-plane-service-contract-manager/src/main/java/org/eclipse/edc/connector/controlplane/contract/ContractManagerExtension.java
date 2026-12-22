@@ -18,6 +18,7 @@ import org.eclipse.edc.connector.controlplane.contract.negotiation.ConsumerContr
 import org.eclipse.edc.connector.controlplane.contract.negotiation.ProviderContractNegotiationManagerImpl;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ConsumerContractNegotiationManager;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ContractNegotiationPendingGuard;
+import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ContractNegotiationPendingGuardRegistry;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.NegotiationProcessors;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.NegotiationWaitStrategy;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ProviderContractNegotiationManager;
@@ -26,18 +27,22 @@ import org.eclipse.edc.runtime.metamodel.annotation.Configuration;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provides;
-import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.system.ExecutorInstrumentation;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.spi.system.health.HealthCheckService;
 import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.eclipse.edc.statemachine.StateMachineConfiguration;
+import org.eclipse.edc.statemachine.StateMachineLivenessProvider;
 
 import java.time.Clock;
 
+import static org.eclipse.edc.controlplane.StateMachineFeature.FEATURE_KEY;
+import static org.eclipse.edc.controlplane.StateMachineFeature.POLLING;
+
 @Provides({ConsumerContractNegotiationManager.class, ProviderContractNegotiationManager.class})
-@Extension(value = ContractManagerExtension.NAME)
+@Extension(value = ContractManagerExtension.NAME, featureKey = FEATURE_KEY, featureValue = POLLING, loadAsDefault = true)
 public class ContractManagerExtension implements ServiceExtension {
 
     public static final String NAME = "Contract Manager";
@@ -56,9 +61,13 @@ public class ContractManagerExtension implements ServiceExtension {
     @Inject
     private ContractNegotiationPendingGuard pendingGuard;
     @Inject
+    private ContractNegotiationPendingGuardRegistry pendingGuardRegistry;
+    @Inject
     private ExecutorInstrumentation executorInstrumentation;
     @Inject
     private NegotiationProcessors negotiationProcessors;
+    @Inject
+    private HealthCheckService healthCheckService;
 
     private ConsumerContractNegotiationManagerImpl consumerNegotiationManager;
     private ProviderContractNegotiationManagerImpl providerNegotiationManager;
@@ -70,12 +79,11 @@ public class ContractManagerExtension implements ServiceExtension {
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-        checkConfigurationGroup(context, "edc.negotiation.provider");
-        checkConfigurationGroup(context, "edc.negotiation.consumer");
-
         var waitStrategy = context.hasService(NegotiationWaitStrategy.class)
                 ? context.getService(NegotiationWaitStrategy.class)
                 : stateMachineConfiguration.iterationWaitExponentialWaitStrategy();
+
+        ContractNegotiationPendingGuard guard = negotiation -> pendingGuard.test(negotiation) || pendingGuardRegistry.test(negotiation);
 
         consumerNegotiationManager = ConsumerContractNegotiationManagerImpl.Builder.newInstance()
                 .negotiationProcessors(negotiationProcessors)
@@ -87,7 +95,7 @@ public class ContractManagerExtension implements ServiceExtension {
                 .store(store)
                 .batchSize(stateMachineConfiguration.batchSize())
                 .entityRetryProcessConfiguration(stateMachineConfiguration.entityRetryProcessConfiguration())
-                .pendingGuard(pendingGuard)
+                .pendingGuard(guard)
                 .build();
 
         providerNegotiationManager = ProviderContractNegotiationManagerImpl.Builder.newInstance()
@@ -100,11 +108,13 @@ public class ContractManagerExtension implements ServiceExtension {
                 .store(store)
                 .batchSize(stateMachineConfiguration.batchSize())
                 .entityRetryProcessConfiguration(stateMachineConfiguration.entityRetryProcessConfiguration())
-                .pendingGuard(pendingGuard)
+                .pendingGuard(guard)
                 .build();
 
         context.registerService(ConsumerContractNegotiationManager.class, consumerNegotiationManager);
         context.registerService(ProviderContractNegotiationManager.class, providerNegotiationManager);
+        healthCheckService.addLivenessProvider(new StateMachineLivenessProvider("Consumer Contract Negotiation State Machine", consumerNegotiationManager));
+        healthCheckService.addLivenessProvider(new StateMachineLivenessProvider("Provider Contract Negotiation State Machine", providerNegotiationManager));
     }
 
     @Override
@@ -121,15 +131,6 @@ public class ContractManagerExtension implements ServiceExtension {
 
         if (providerNegotiationManager != null) {
             providerNegotiationManager.stop();
-        }
-    }
-
-    @Deprecated(since = "0.17.0")
-    private void checkConfigurationGroup(ServiceExtensionContext context, String configurationGroup) {
-        if (!context.getConfig(configurationGroup).getEntries().isEmpty()) {
-            var message = "The configuration group '" + configurationGroup + "' needs to be migrated into 'edc.negotiation'";
-            monitor.severe(message);
-            throw new EdcException(message);
         }
     }
 

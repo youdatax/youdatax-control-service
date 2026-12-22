@@ -21,8 +21,8 @@ import org.eclipse.edc.connector.controlplane.transfer.spi.store.TransferProcess
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.DataAddressStore;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.NotifyPreparedCommand;
+import org.eclipse.edc.controlplane.DataAddress;
 import org.eclipse.edc.spi.result.StoreResult;
-import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,7 +99,6 @@ class NotifyPreparedCommandHandlerTest {
         handler.postActions(entity, command);
 
         verify(listener).prepared(entity);
-        verify(listener).provisioned(entity);
     }
 
     @Test
@@ -113,5 +112,6 @@ class NotifyPreparedCommandHandlerTest {
 
         assertThat(result).isFalse();
         verify(dataAddressStore).store(dataAddress, entity);
+        assertThat(entity.getState()).isEqualTo(PREPARATION_REQUESTED.code());
     }
 }

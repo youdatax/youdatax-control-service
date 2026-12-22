@@ -17,22 +17,18 @@ plugins {
 }
 
 dependencies {
-    api(project(":spi:common:core-spi"))
-    api(project(":spi:control-plane:contract-spi"))
-    api(project(":spi:common:protocol-spi"))
+    api(project(":spi:control-plane-spi"))
 
-    implementation(project(":core:common:lib:state-machine-lib"))
+    implementation(project(":core:control-plane:lib:control-plane-lib"))
     implementation(libs.opentelemetry.instrumentation.annotations)
 
-    testImplementation(project(":spi:common:transaction-spi"))
     testImplementation(project(":core:control-plane:control-plane-core"))
     testImplementation(project(":core:control-plane:control-plane-contract"))
     testImplementation(project(":core:control-plane:control-plane-aggregate-services"))
     testImplementation(project(":core:common:junit"))
-    testImplementation(project(":core:common:lib:query-lib"))
-    testImplementation(project(":core:common:lib:store-lib"))
+    testImplementation(project(":core:common:lib:core-lib"))
+    testImplementation(project(":core:control-plane:lib:control-plane-lib"))
 
-//    testImplementation(project(":core:common:lib:policy-engine-lib"))
     testImplementation(libs.awaitility)
 }
 

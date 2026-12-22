@@ -35,8 +35,10 @@ import org.eclipse.edc.controlplane.contract.spi.negotiation.tasks.VerifyNegotia
 import org.eclipse.edc.controlplane.tasks.ProcessTaskPayload;
 import org.eclipse.edc.controlplane.tasks.Task;
 import org.eclipse.edc.controlplane.tasks.TaskService;
+import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.response.StatusResult;
+import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
 import java.time.Clock;
@@ -59,6 +61,7 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
     protected Monitor monitor;
     protected TaskService taskService;
     protected NegotiationProcessors negotiationProcessors;
+    protected Telemetry telemetry = new Telemetry();
 
 
     private ContractNegotiationTaskExecutorImpl() {
@@ -88,7 +91,8 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
         var task = Task.Builder.newInstance().at(clock.millis())
                 .payload(payload)
                 .build();
-        taskService.create(task);
+        taskService.create(task)
+                .orElseThrow(f -> new EdcException("Failed to create task: " + f.getFailureDetail()));
     }
 
     private StatusResult<Void> handleTask(ContractNegotiationTaskPayload task) {
@@ -118,25 +122,42 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
             }
 
             if (handler.type != null && handler.type != negotiation.getType()) {
-                monitor.debug("Skipping '%s' for contract negotiation with id '%s' due to type mismatch: expected '%s', got '%s'".formatted(expectedState, negotiationId, handler.type, negotiation.getType()));
+                var msg = "Expected type '%s' for state '%s', but got '%s' for contract negotiation %s".formatted(handler.type, expectedState, negotiation.getType(), negotiationId);
+                monitor.severe(msg);
+                return StatusResult.failure(FATAL_ERROR, msg);
+            }
+
+            if (negotiation.isPending()) {
+                monitor.debug("Skipping contract negotiation with id '%s' is in pending state".formatted(negotiationId));
                 return StatusResult.success();
             }
 
-            if (pendingGuard.test(negotiation)) {
-                monitor.debug("Skipping '%s' for contract negotiation with id '%s' due matched guard".formatted(expectedState, negotiationId));
+            // the task continues the trace of the contract negotiation, as the poll-based state machine does
+            var result = telemetry.executeWithTraceContext(() -> process(negotiation, handler, expectedState), negotiation);
+            if (result.conflict()) {
+                // another writer has already moved the contract negotiation on, and the new state has its own task: drop this one
+                monitor.debug("Skipping contract negotiation with id '%s', it was changed concurrently: %s".formatted(negotiation.getId(), result.getFailureDetail()));
                 return StatusResult.success();
             }
-            return handler.function.apply(negotiation);
+            return result;
         });
 
     }
 
+    private StatusResult<Void> process(ContractNegotiation negotiation, Handler handler, ContractNegotiationStates expectedState) {
+        if (pendingGuard.test(negotiation)) {
+            monitor.debug("Holding '%s' for contract negotiation with id '%s' due matched guard".formatted(expectedState, negotiation.getId()));
+            return invokeProcessor(negotiation, negotiationProcessors::processHeld);
+        }
+        return handler.function.apply(negotiation);
+    }
+
     protected StatusResult<Void> handleSendAccept(ContractNegotiation negotiation) {
-        return invokeProcessor(negotiation, negotiationProcessors::processAccepting);
+        return invokeProcessorTerminatingOnFatalError(negotiation, negotiationProcessors::processAccepting);
     }
 
     private StatusResult<Void> handleSendOffer(ContractNegotiation negotiation) {
-        return invokeProcessor(negotiation, negotiationProcessors::processOffering);
+        return invokeProcessorTerminatingOnFatalError(negotiation, negotiationProcessors::processOffering);
     }
 
     protected StatusResult<Void> handleSendTermination(ContractNegotiation negotiation) {
@@ -156,7 +177,7 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
     }
 
     protected StatusResult<Void> handleSendVerification(ContractNegotiation negotiation) {
-        return invokeProcessor(negotiation, negotiationProcessors::processVerifying);
+        return invokeProcessorTerminatingOnFatalError(negotiation, negotiationProcessors::processVerifying);
     }
 
     private StatusResult<Void> handleAgree(ContractNegotiation negotiation) {
@@ -168,7 +189,7 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
     }
 
     protected StatusResult<Void> handleSendAgreement(ContractNegotiation negotiation) {
-        return invokeProcessor(negotiation, negotiationProcessors::processAgreeing);
+        return invokeProcessorTerminatingOnFatalError(negotiation, negotiationProcessors::processAgreeing);
     }
 
     private StatusResult<Void> handleVerify(ContractNegotiation negotiation) {
@@ -188,13 +209,24 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
     }
 
     private StatusResult<Void> handleSendFinalize(ContractNegotiation negotiation) {
-        return invokeProcessor(negotiation, negotiationProcessors::processFinalizing);
+        return invokeProcessorTerminatingOnFatalError(negotiation, negotiationProcessors::processFinalizing);
+    }
+
+    private StatusResult<Void> invokeProcessorTerminatingOnFatalError(ContractNegotiation negotiation, Function<ContractNegotiation, CompletableFuture<StatusResult<Void>>> processor) {
+        return invokeProcessor(negotiation, processor).onFailure(f -> {
+            if (f.isFatal()) {
+                var task = baseBuilder(SendTerminateNegotiation.Builder.newInstance(), negotiation)
+                        .build();
+                storeTask(task);
+            }
+        });
     }
 
     private StatusResult<Void> invokeProcessor(ContractNegotiation negotiation, Function<ContractNegotiation, CompletableFuture<StatusResult<Void>>> processor) {
         try {
             return processor.apply(negotiation).get();
         } catch (Exception e) {
+            monitor.severe("Failed to invoke processor: %s".formatted(e.getMessage()), e);
             return StatusResult.failure(FATAL_ERROR, "Failed to invoke processor: %s".formatted(e.getMessage()));
         }
     }
@@ -260,6 +292,11 @@ public class ContractNegotiationTaskExecutorImpl implements ContractNegotiationT
 
         public Builder monitor(Monitor monitor) {
             this.manager.monitor = monitor;
+            return this;
+        }
+
+        public Builder telemetry(Telemetry telemetry) {
+            this.manager.telemetry = telemetry;
             return this;
         }
 

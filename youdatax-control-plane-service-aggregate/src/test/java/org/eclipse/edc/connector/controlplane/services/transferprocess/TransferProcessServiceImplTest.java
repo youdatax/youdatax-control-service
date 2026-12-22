@@ -34,7 +34,6 @@ import org.eclipse.edc.spi.command.CommandResult;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceFailure;
-import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.eclipse.edc.transaction.spi.NoopTransactionContext;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.jspecify.annotations.NonNull;
@@ -74,7 +73,7 @@ class TransferProcessServiceImplTest {
             commandHandlerRegistry, contractNegotiationStore, queryValidator);
 
     private final ParticipantContext participantContext = ParticipantContext.Builder.newInstance()
-            .participantContextId("participantContextId")
+            .id("participantContextId")
             .identity("participantId")
             .build();
 
@@ -155,7 +154,6 @@ class TransferProcessServiceImplTest {
         return TransferProcess.Builder.newInstance()
                 .state(state.code())
                 .id(id)
-                .dataDestination(DataAddress.Builder.newInstance().type("any").build())
                 .build();
     }
 
@@ -165,8 +163,7 @@ class TransferProcessServiceImplTest {
     }
 
     private TransferRequest.@NonNull Builder transferRequestBuilder() {
-        return TransferRequest.Builder.newInstance()
-                .dataDestination(DataAddress.Builder.newInstance().type("type").build());
+        return TransferRequest.Builder.newInstance();
     }
 
     private ContractAgreement createContractAgreement(String agreementId, String assetId) {
@@ -185,7 +182,7 @@ class TransferProcessServiceImplTest {
         void shouldInitiateTransfer() {
             var transferRequest = transferRequest();
             var transferProcess = transferProcess();
-            when(contractNegotiationStore.findContractAgreement(transferRequest.getContractId()))
+            when(contractNegotiationStore.findContractAgreement("participantContextId", transferRequest.getContractId()))
                     .thenReturn(createContractAgreement(transferProcess.getContractId(), "assetId"));
             when(commandHandlerRegistry.execute(any())).thenReturn(CommandResult.success(transferProcess));
 
@@ -207,10 +204,23 @@ class TransferProcessServiceImplTest {
         }
 
         @Test
+        void shouldFail_whenContractAgreementBelongsToAnotherParticipantContext() {
+            var transferRequest = transferRequest();
+            when(contractNegotiationStore.findContractAgreement(transferRequest.getContractId()))
+                    .thenReturn(createContractAgreement(transferRequest.getContractId(), "assetId"));
+
+            var result = service.initiateTransfer(participantContext, transferRequest);
+
+            assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(BAD_REQUEST);
+            verify(contractNegotiationStore).findContractAgreement("participantContextId", transferRequest.getContractId());
+            verifyNoInteractions(commandHandlerRegistry);
+        }
+
+        @Test
         void shouldFail_whenCommandFails() {
             var transferRequest = transferRequest();
             var transferProcess = transferProcess();
-            when(contractNegotiationStore.findContractAgreement(transferRequest.getContractId()))
+            when(contractNegotiationStore.findContractAgreement("participantContextId", transferRequest.getContractId()))
                     .thenReturn(createContractAgreement(transferProcess.getContractId(), "assetId"));
             when(commandHandlerRegistry.execute(any())).thenReturn(CommandResult.notExecutable("error"));
 
@@ -221,9 +231,9 @@ class TransferProcessServiceImplTest {
 
         @Test
         void shouldInitiateTransfer_whenNoDataDestination() {
-            var transferRequest = transferRequestBuilder().dataDestination(null).build();
+            var transferRequest = transferRequestBuilder().build();
             var transferProcess = transferProcess();
-            when(contractNegotiationStore.findContractAgreement(transferRequest.getContractId()))
+            when(contractNegotiationStore.findContractAgreement("participantContextId", transferRequest.getContractId()))
                     .thenReturn(createContractAgreement(transferProcess.getContractId(), "assetId"));
             when(commandHandlerRegistry.execute(any())).thenReturn(CommandResult.success(transferProcess));
 

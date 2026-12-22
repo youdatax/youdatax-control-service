@@ -25,7 +25,6 @@ import org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorManager;
 import org.eclipse.edc.connector.policy.monitor.spi.PolicyMonitorStore;
 import org.eclipse.edc.connector.policy.monitor.subscriber.StartMonitoring;
 import org.eclipse.edc.policy.engine.spi.PolicyEngine;
-import org.eclipse.edc.policy.engine.spi.RuleBindingRegistry;
 import org.eclipse.edc.policy.model.Permission;
 import org.eclipse.edc.runtime.metamodel.annotation.Configuration;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
@@ -71,20 +70,15 @@ public class PolicyMonitorExtension implements ServiceExtension {
     @Inject
     private PolicyMonitorStore policyMonitorStore;
     @Inject
-    private RuleBindingRegistry ruleBindingRegistry;
-    @Inject
     private TransactionContext transactionContext;
 
     private PolicyMonitorManager manager;
 
     @Override
     public void initialize(ServiceExtensionContext context) {
-
-        failWhenSettingsAreNotUpdated(context);
-
         policyEngine.registerScope(POLICY_MONITOR_SCOPE, PolicyMonitorContext.class);
-        ruleBindingRegistry.bind(ODRL_USE_ACTION_ATTRIBUTE, POLICY_MONITOR_SCOPE);
-        ruleBindingRegistry.bind(CONTRACT_EXPIRY_EVALUATION_KEY, POLICY_MONITOR_SCOPE);
+        policyEngine.bindScope(ODRL_USE_ACTION_ATTRIBUTE, POLICY_MONITOR_SCOPE);
+        policyEngine.bindScope(CONTRACT_EXPIRY_EVALUATION_KEY, POLICY_MONITOR_SCOPE);
         policyEngine.registerFunction(PolicyMonitorContext.class, Permission.class, CONTRACT_EXPIRY_EVALUATION_KEY, new ContractExpiryCheckFunction<>());
 
         var policyMonitor = new PolicyMonitor(policyMonitorStore, telemetry, transferProcessService,
@@ -106,20 +100,6 @@ public class PolicyMonitorExtension implements ServiceExtension {
     public void shutdown() {
         if (manager != null) {
             manager.stop();
-        }
-    }
-
-    @Deprecated(since = "0.17.0")
-    private void failWhenSettingsAreNotUpdated(ServiceExtensionContext context) {
-        if (!context.getConfig("edc.policy.monitor.state-machine").getEntries().isEmpty()) {
-            var message = """
-                    Policy Monitor model has been changed from a state machine to a watchdog, please
-                    review the configuration accordingly: 'edc.policy.manager.batch-size' to set up the batch size,
-                    'edc.policy.manager.period' to set up the period in ISO-8061 Duration format. The
-                    'edc.policy.manager.state-machine' settings must be deleted.
-                    """;
-            context.getMonitor().severe(message);
-            throw new RuntimeException(message);
         }
     }
 

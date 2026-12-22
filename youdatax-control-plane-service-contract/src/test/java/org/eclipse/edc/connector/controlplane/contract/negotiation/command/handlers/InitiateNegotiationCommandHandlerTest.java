@@ -22,10 +22,10 @@ import org.eclipse.edc.connector.controlplane.contract.spi.types.command.Initiat
 import org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiation;
 import org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractRequest;
 import org.eclipse.edc.connector.controlplane.contract.spi.types.offer.ContractOffer;
+import org.eclipse.edc.controlplane.CallbackAddress;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.spi.result.StoreResult;
-import org.eclipse.edc.spi.types.domain.callback.CallbackAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +56,7 @@ class InitiateNegotiationCommandHandlerTest {
     void shouldSaveNewNegotiationInInitialState() {
         when(store.save(any())).thenReturn(StoreResult.success());
         var participantContext = ParticipantContext.Builder.newInstance()
-                .participantContextId("participantContextId")
+                .id("participantContextId")
                 .identity("participantId")
                 .build();
         var request = ContractRequest.Builder.newInstance()
@@ -72,6 +72,8 @@ class InitiateNegotiationCommandHandlerTest {
 
         assertThat(result).isSucceeded().isNotNull().isInstanceOfSatisfying(ContractNegotiation.class, negotiation -> {
             assertThat(negotiation.getState()).isEqualTo(INITIAL.code());
+            // a state count above 1 makes the state machine treat the new negotiation as a retry and delay it
+            assertThat(negotiation.getStateCount()).isEqualTo(1);
             assertThat(negotiation.getCounterPartyId()).isEqualTo("providerId");
             assertThat(negotiation.getCounterPartyAddress()).isEqualTo(request.getCounterPartyAddress());
             assertThat(negotiation.getProtocol()).isEqualTo(request.getProtocol());
@@ -90,7 +92,7 @@ class InitiateNegotiationCommandHandlerTest {
     void shouldFail_whenStorageFails() {
         when(store.save(any())).thenReturn(StoreResult.generalError("error"));
         var participantContext = ParticipantContext.Builder.newInstance()
-                .participantContextId("participantContextId")
+                .id("participantContextId")
                 .identity("participantId")
                 .build();
         var request = ContractRequest.Builder.newInstance()

@@ -30,12 +30,12 @@ import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.Transf
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferStartMessage;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferSuspensionMessage;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.protocol.TransferTerminationMessage;
+import org.eclipse.edc.controlplane.DataAddress;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.protocol.spi.ProtocolWebhookResolver;
 import org.eclipse.edc.spi.response.StatusResult;
 import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.spi.retry.ExponentialWaitStrategy;
-import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.eclipse.edc.statemachine.retry.EntityRetryProcessConfiguration;
 import org.eclipse.edc.statemachine.retry.EntityRetryProcessFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +98,7 @@ class TransferProcessorsImplTest {
     void setUp() {
         when(store.save(any())).thenReturn(StoreResult.success());
         when(dataAddressStore.remove(any())).thenReturn(StoreResult.success());
+        when(dataAddressStore.resolve(any())).thenReturn(StoreResult.notFound("not found"));
         when(policyArchive.findPolicyForContract(any())).thenReturn(Policy.Builder.newInstance().assignee("consumerId").assigner("providerId").build());
         when(policyArchive.getAgreementIdForContract(any())).thenReturn("agreementId");
         when(protocolWebhookResolver.getWebhook(any(), any())).thenReturn(() -> "http://protocol.webhook/url");
@@ -368,6 +369,20 @@ class TransferProcessorsImplTest {
             assertThat(message.getDataAddress()).isNull();
             verify(store).save(argThat(p -> p.getState() == STARTED.code()));
             verify(listener).started(eq(process), any());
+        }
+
+        @Test
+        void shouldNotFireEventAndReturnConflict_whenSaveConflicts() {
+            var process = processBuilder(STARTING).type(PROVIDER).correlationId("correlationId").build();
+            when(messageDispatcher.dispatch(any(), any(), isA(TransferStartMessage.class))).thenReturn(completedFuture(StatusResult.success("any")));
+            when(dataAddressStore.resolve(any())).thenReturn(StoreResult.notFound("not found"));
+            when(store.findById(process.getId())).thenReturn(process);
+            when(store.save(any())).thenReturn(StoreResult.conflict("changed concurrently"));
+
+            var result = processors.processStarting(process).join();
+
+            assertThat(result.conflict()).isTrue();
+            verify(listener, never()).started(any(), any());
         }
 
         @Test
@@ -670,7 +685,6 @@ class TransferProcessorsImplTest {
                 .counterPartyAddress("http://counter.party/address")
                 .contractId(UUID.randomUUID().toString())
                 .assetId(UUID.randomUUID().toString())
-                .dataDestination(DataAddress.Builder.newInstance().type("test-type").build())
                 .participantContextId(PARTICIPANT_CONTEXT_ID)
                 .protocol("protocol");
     }

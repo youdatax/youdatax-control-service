@@ -15,13 +15,10 @@
 package org.eclipse.edc.connector.controlplane.transfer;
 
 import org.eclipse.edc.connector.controlplane.transfer.dataaddress.VaultDataAddressStore;
-import org.eclipse.edc.connector.controlplane.transfer.flow.TransferTypeParserImpl;
 import org.eclipse.edc.connector.controlplane.transfer.observe.TransferProcessObservableImpl;
 import org.eclipse.edc.connector.controlplane.transfer.spi.TransferProcessPendingGuard;
-import org.eclipse.edc.connector.controlplane.transfer.spi.flow.TransferTypeParser;
 import org.eclipse.edc.connector.controlplane.transfer.spi.observe.TransferProcessObservable;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.DataAddressStore;
-import org.eclipse.edc.connector.controlplane.transfer.spi.types.DataPlaneProtocolInUse;
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
@@ -37,7 +34,6 @@ import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 public class TransferProcessDefaultServicesExtension implements ServiceExtension {
 
     public static final String NAME = "Transfer Process Default Services";
-    private final DataPlaneProtocolInUse dataPlaneProtocolInUse = new DataPlaneProtocolInUse();
     @Inject
     private Vault vault;
     @Inject
@@ -63,17 +59,8 @@ public class TransferProcessDefaultServicesExtension implements ServiceExtension
     }
 
     @Provider
-    public TransferTypeParser transferTypeParser() {
-        return new TransferTypeParserImpl();
-    }
-
-    @Provider
     public DataAddressStore dataAddressStore() {
-        return new VaultDataAddressStore(vault, typeTransformerRegistry, jsonLd, dataPlaneProtocolInUse, () -> typeManager.getMapper(JSON_LD));
+        return new VaultDataAddressStore(vault, () -> typeManager.getMapper(JSON_LD));
     }
 
-    @Provider
-    public DataPlaneProtocolInUse dataPlaneProtocolInUse() {
-        return dataPlaneProtocolInUse;
-    }
 }

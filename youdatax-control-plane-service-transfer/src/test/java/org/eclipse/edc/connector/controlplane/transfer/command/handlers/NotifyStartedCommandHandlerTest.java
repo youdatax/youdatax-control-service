@@ -21,8 +21,8 @@ import org.eclipse.edc.connector.controlplane.transfer.spi.store.TransferProcess
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.DataAddressStore;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.NotifyStartedCommand;
+import org.eclipse.edc.controlplane.DataAddress;
 import org.eclipse.edc.spi.result.StoreResult;
-import org.eclipse.edc.spi.types.domain.DataAddress;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -91,9 +91,10 @@ class NotifyStartedCommandHandlerTest {
     void postAction_shouldCallStarted() {
         var dataAddress = DataAddress.Builder.newInstance().type("test").build();
         var command = new NotifyStartedCommand("test-id", null);
-        var entity = TransferProcess.Builder.newInstance().state(STARTING.code()).contentDataAddress(dataAddress).build();
+        var entity = TransferProcess.Builder.newInstance().state(STARTING.code()).build();
         var listener = mock(TransferProcessListener.class);
         observable.registerListener(listener);
+        when(dataAddressStore.resolve(entity)).thenReturn(StoreResult.success(dataAddress));
 
         handler.postActions(entity, command);
 
@@ -113,5 +114,6 @@ class NotifyStartedCommandHandlerTest {
 
         assertThat(result).isFalse();
         verify(dataAddressStore).store(dataAddress, entity);
+        assertThat(entity.getState()).isEqualTo(STARTUP_REQUESTED.code());
     }
 }
