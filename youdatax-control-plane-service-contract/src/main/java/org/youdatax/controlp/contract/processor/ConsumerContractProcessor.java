@@ -52,8 +52,7 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
     }
 
     public CompletableFuture<StatusResult<Void>> processInitial(ContractNegotiation negotiation) {
-        transitionToRequesting(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
+        return CompletableFuture.completedFuture(transitionToRequesting(negotiation));
     }
     
     public CompletableFuture<StatusResult<Void>> processRequesting(ContractNegotiation negotiation) {
@@ -89,8 +88,7 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
     }   
     
     public CompletableFuture<StatusResult<Void>> processAgreed(ContractNegotiation negotiation) {
-        transitionToVerifying(negotiation);
-        return CompletableFuture.completedFuture(StatusResult.success());
+        return CompletableFuture.completedFuture(transitionToVerifying(negotiation));
     } 
     
     public CompletableFuture<StatusResult<Void>> processVerifying(ContractNegotiation negotiation) {
@@ -118,38 +116,35 @@ public class ConsumerContractProcessor extends AbstractContractProcessor{
     
 
     
-    private void transitionToRequesting(ContractNegotiation negotiation) {
+    private StatusResult<Void> transitionToRequesting(ContractNegotiation negotiation) {
         negotiation.transitionRequesting();
-        update(negotiation);
+        return update(negotiation);
     }
     
-    private void transitionToRequested(ContractNegotiation negotiation, ContractNegotiationAck ack) {
+    private StatusResult<Void> transitionToRequested(ContractNegotiation negotiation, ContractNegotiationAck ack) {
         negotiation.transitionRequested();
         negotiation.setCorrelationId(ack.getProviderPid());
-        update(negotiation);
-        observable.invokeForEach(l -> l.requested(negotiation));
+        return update(negotiation).onSuccess(v -> observable.invokeForEach(l -> l.requested(negotiation)));
     } 
     
-    private void transitionToVerifying(ContractNegotiation negotiation) {
+    private StatusResult<Void> transitionToVerifying(ContractNegotiation negotiation) {
         negotiation.transitionVerifying();
-        update(negotiation);
+        return update(negotiation);
     }  
     
-    private void transitionToVerified(ContractNegotiation negotiation) {
+    private StatusResult<Void> transitionToVerified(ContractNegotiation negotiation) {
         negotiation.transitionVerified();
-        update(negotiation);
-        observable.invokeForEach(l -> l.verified(negotiation));
+        return update(negotiation).onSuccess(v -> observable.invokeForEach(l -> l.verified(negotiation)));
     }    
 
-    private void transitionToAccepting(ContractNegotiation negotiation) {
+    private StatusResult<Void> transitionToAccepting(ContractNegotiation negotiation) {
         negotiation.transitionAccepting();
-        update(negotiation);
+        return update(negotiation);
     }    
     
-    private void transitionToAccepted(ContractNegotiation negotiation) {
+    private StatusResult<Void> transitionToAccepted(ContractNegotiation negotiation) {
         negotiation.transitionAccepted();
-        update(negotiation);
-        observable.invokeForEach(l -> l.accepted(negotiation));
+        return update(negotiation).onSuccess(v -> observable.invokeForEach(l -> l.accepted(negotiation)));
     }   
 
 
