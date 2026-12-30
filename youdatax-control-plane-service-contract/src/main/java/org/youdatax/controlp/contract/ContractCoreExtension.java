@@ -14,15 +14,15 @@
  *       Microsoft Corporation - improvements
  *
  */
-
-package org.eclipse.edc.connector.controlplane.contract;
+//package org.eclipse.edc.connector.controlplane.contract;
+package org.youdatax.controlp.contract;
 
 import org.eclipse.edc.connector.controlplane.asset.spi.index.AssetIndex;
 import org.eclipse.edc.connector.controlplane.catalog.spi.policy.CatalogPolicyContext;
 import org.eclipse.edc.connector.controlplane.contract.listener.ContractNegotiationEventListener;
 import org.eclipse.edc.connector.controlplane.contract.negotiation.ContractNegotiationApprovalGuard;
 import org.eclipse.edc.connector.controlplane.contract.negotiation.ContractNegotiationPendingGuardRegistryImpl;
-import org.eclipse.edc.connector.controlplane.contract.negotiation.NegotiationProcessorsImpl;
+//import org.eclipse.edc.connector.controlplane.contract.negotiation.NegotiationProcessorsImpl;
 import org.eclipse.edc.connector.controlplane.contract.policy.AgreementRetirementValidator;
 import org.eclipse.edc.connector.controlplane.contract.policy.PolicyEquality;
 import org.eclipse.edc.connector.controlplane.contract.spi.negotiation.ContractNegotiationPendingGuardRegistry;
@@ -54,6 +54,9 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.statemachine.StateMachineConfiguration;
+import org.youdatax.controlp.contract.processor.NegotiationProcessorsImpl;
+import org.youdatax.controlp.contract.processor.ConsumerContractProcessor;
+import org.youdatax.controlp.contract.processor.ProviderContractProcessor;
 
 import java.time.Clock;
 
@@ -116,12 +119,28 @@ public class ContractCoreExtension implements ServiceExtension {
     }
 
     @Provider
+//    public NegotiationProcessors negotiationProcessors() {
+//        return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
+//                identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
+//        );
+//    }
     public NegotiationProcessors negotiationProcessors() {
-        return new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
+    	EntityRetryProcessFactory entityRetryProcessFactory = new EntityRetryProcessFactory(monitor, clock, stateMachineConfiguration.entityRetryProcessConfiguration());
+    	
+    	ConsumerContractProcessor consumerContractProcessor=new ConsumerContractProcessor(entityRetryProcessFactory, 
+        		protocolWebhookResolver, observable, store, clock, messageDispatcher, monitor);
+    	ProviderContractProcessor providerContractProcessor=new ProviderContractProcessor(entityRetryProcessFactory, protocolWebhookResolver, 
+    			identityResolver, observable, store, messageDispatcher, clock, monitor);
+    	
+    	NegotiationProcessorsImpl contractProcessor= new NegotiationProcessorsImpl(monitor, protocolWebhookResolver, observable, store,
                 identityResolver, clock, messageDispatcher, stateMachineConfiguration.entityRetryProcessConfiguration()
         );
-    }
-
+    	contractProcessor.setConsumerProcessor(consumerContractProcessor);
+    	contractProcessor.setProviderProcessor(providerContractProcessor);
+    	
+        return contractProcessor;
+    }    
+        
     private void registerServices(ServiceExtensionContext context) {
         var policyEquality = new PolicyEquality(typeManager);
         var validationService = new ContractValidationServiceImpl(assetIndex, policyEngine, policyEquality);
