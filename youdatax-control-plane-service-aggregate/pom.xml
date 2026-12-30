@@ -7,48 +7,24 @@
   <description>yospace-core-control-plane-catalog</description>
   
   <dependencies>
-<!--    implementation(project(":spi:common:policy:request-policy-context-spi"))-->
+<!--      implementation(project(":spi:control-plane-spi"))-->
       <dependency>
-        <groupId>org.youdatax.core</groupId>
-        <artifactId>youdatax-core-spi-policy-context</artifactId>
-        <version>0.1.4.0</version>
-      </dependency>
-<!--    implementation(project(":spi:common:transaction-spi"))-->
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-spi</artifactId>
+        <version>1.0.0</version>
+      </dependency>     
+<!--    implementation(project(":spi:core-spi"))-->
       <dependency>
-        <groupId>org.youdatax.core</groupId>
-        <artifactId>youdatax-core-spi-transaction</artifactId>
-        <version>0.1.4.0</version>
-      </dependency>    
-<!--    implementation(project(":spi:common:validator-spi"))-->
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>core-spi</artifactId>
+        <version>1.0.0</version>
+      </dependency> 
+<!--    implementation(project(":core:common:lib:core-lib"))-->
       <dependency>
-        <groupId>org.youdatax.core</groupId>
-        <artifactId>youdatax-core-spi-validator</artifactId>
-        <version>0.1.4.0</version>
-      </dependency>    
-<!--    implementation(project(":spi:control-plane:asset-spi"))-->
-      <dependency>
-        <groupId>org.youdatax.controlp</groupId>
-        <artifactId>youdatax-control-plane-spi-asset</artifactId>
-        <version>0.1.5.0</version>
-      </dependency>    
-<!--    implementation(project(":spi:control-plane:control-plane-spi"))-->
-      <dependency>
-        <groupId>org.youdatax.controlp</groupId>
-        <artifactId>youdatax-control-plane-spi</artifactId>
-        <version>0.1.5.0</version>
-      </dependency>    
-<!--    implementation(project(":spi:control-plane:secrets-spi"))-->
-      <dependency>
-        <groupId>org.youdatax.controlp</groupId>
-        <artifactId>youdatax-control-plane-spi-secret</artifactId> 
-        <version>0.1.5.0</version>
-      </dependency>    
-<!--    implementation(project(":core:common:lib:util-lib"))-->
-      <dependency>
-        <groupId>org.youdatax.core</groupId>
-        <artifactId>youdatax-core-lib-util</artifactId>
-        <version>0.1.5.0</version>
-      </dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>core-lib</artifactId>
+        <version>1.0.0</version>
+      </dependency> 
 <!--    implementation(libs.opentelemetry.instrumentation.annotations)
 opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }-->
       <dependency>
@@ -56,6 +32,186 @@ opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrum
         <artifactId>opentelemetry-instrumentation-annotations</artifactId>
         <version>1.32.0</version>
       </dependency>
+      
+<!--    testImplementation(project(":core:common:runtime-core"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>runtime-core</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency> 
+<!--    testImplementation(project(":core:common:connector-core"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>connector-core</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:common:participant-context-connector-core"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>participant-context-connector-core</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:common:participant-context-connector-classic-core"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>participant-context-connector-classic-core</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:control-plane-catalog"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-catalog</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:control-plane-contract"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-contract</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:control-plane-core"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-core</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:lib:control-plane-lib"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-lib</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:control-plane-contract-manager"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-contract-manager</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:control-plane-transfer-manager"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-transfer-manager</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:control-plane:control-plane-transfer"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>control-plane-transfer</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":extensions:common:json-ld"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>json-ld</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+<!--    testImplementation(project(":core:common:junit"))-->
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>junit</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>     
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>junit-base</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>         
+<!--    testImplementation(testFixtures(project(":spi:core-spi")))
+      <dependency>
+        <groupId>org.eclipse.edc</groupId>
+        <artifactId>core-spi</artifactId>
+        <version>1.0.0</version>
+        <scope>test</scope>
+      </dependency>   -->  
+<!--    testImplementation(libs.awaitility)    
+awaitility = { module = "org.awaitility:awaitility", version.ref = "awaitility" }-->
+      <dependency>
+        <groupId>org.awaitility</groupId>
+        <artifactId>awaitility</artifactId>
+        <version>4.4.0</version>
+        <scope>test</scope>
+      </dependency> 
+<!--junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "jupiter" }-->
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-api</artifactId>
+        <version>6.1.3</version>
+        <scope>test</scope>
+      </dependency> 
+<!--      junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "jupiter" }-->
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-params</artifactId>
+        <version>6.1.3</version>
+        <scope>test</scope>
+      </dependency>   
+  
+  
+  
+  
+<!--    implementation(project(":spi:common:policy:request-policy-context-spi"))
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-policy-context</artifactId>
+        <version>0.1.4.0</version>
+      </dependency>-->
+<!--    implementation(project(":spi:common:transaction-spi"))
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-transaction</artifactId>
+        <version>0.1.4.0</version>
+      </dependency>  -->  
+<!--    implementation(project(":spi:common:validator-spi"))
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-spi-validator</artifactId>
+        <version>0.1.4.0</version>
+      </dependency>   --> 
+<!--    implementation(project(":spi:control-plane:asset-spi"))
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-asset</artifactId>
+        <version>0.1.5.0</version>
+      </dependency>    -->
+<!--    implementation(project(":spi:control-plane:control-plane-spi"))
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi</artifactId>
+        <version>0.1.5.0</version>
+      </dependency>    -->
+<!--    implementation(project(":spi:control-plane:secrets-spi"))
+      <dependency>
+        <groupId>org.youdatax.controlp</groupId>
+        <artifactId>youdatax-control-plane-spi-secret</artifactId> 
+        <version>0.1.5.0</version>
+      </dependency>  -->  
+<!--    implementation(project(":core:common:lib:util-lib"))
+      <dependency>
+        <groupId>org.youdatax.core</groupId>
+        <artifactId>youdatax-core-lib-util</artifactId>
+        <version>0.1.5.0</version>
+      </dependency>-->
+<!--    implementation(libs.opentelemetry.instrumentation.annotations)
+opentelemetry-instrumentation-annotations = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations", version.ref = "opentelemetry" }
+      <dependency>
+        <groupId>io.opentelemetry.instrumentation</groupId>
+        <artifactId>opentelemetry-instrumentation-annotations</artifactId>
+        <version>1.32.0</version>
+      </dependency>-->
       
 <!--    testImplementation(project(":core:common:runtime-core"))
     testImplementation(project(":core:common:connector-core"))

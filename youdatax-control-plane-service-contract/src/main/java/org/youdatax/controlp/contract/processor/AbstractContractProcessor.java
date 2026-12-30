@@ -74,27 +74,29 @@ public class AbstractContractProcessor {
 		.doProcess(futureResult(name, (n, v) -> messageDispatcher.dispatch(negotiation.getParticipantContextId(), responseType, message)));
 	}  
     
-    protected void transitionToTerminating(ContractNegotiation negotiation, String message) {
+    protected StatusResult<Void> transitionToTerminating(ContractNegotiation negotiation, String message) {
 	  negotiation.transitionTerminating(message);
-	  update(negotiation);
+	  return update(negotiation);
 	}
 
-    protected void transitionToTerminating(ContractNegotiation negotiation) {
+    protected StatusResult<Void> transitionToTerminating(ContractNegotiation negotiation) {
 	  negotiation.transitionTerminating();
-	  update(negotiation);
+	  return update(negotiation);
 	} 
     
     protected void transitionToTerminated(ContractNegotiation negotiation, String message) {
 	  negotiation.setErrorDetail(message);
-	  transitionToTerminated(negotiation);
+	  return transitionToTerminated(negotiation);
 	}
 
-    protected void transitionToTerminated(ContractNegotiation negotiation) {
+    protected StatusResult<Void> transitionToTerminated(ContractNegotiation negotiation) {
 	  negotiation.transitionTerminated();
-	  update(negotiation);
-	  observable.invokeForEach(l -> l.terminated(negotiation));
+	  return update(negotiation).onSuccess(v -> observable.invokeForEach(l -> l.terminated(negotiation)));
 	}        
     
+    /**
+     * Saves the negotiation. Callers must act on the new state (events, follow-up actions) only if the save succeeded.
+     */
     protected StoreResult<Void> update(ContractNegotiation entity) {
         return store.save(entity)
                 .onSuccess(ignored -> {
@@ -103,6 +105,8 @@ public class AbstractContractProcessor {
                     monitor.debug(() -> "[%s] %s %s is now in state %s%s"
                             .formatted(this.getClass().getSimpleName(), entity.getClass().getSimpleName(),
                                     entity.getId(), entity.stateAsString(), error));
-                });
-    }    	
-}
+                })
+                .onFailure(f -> monitor.warning("%s %s could not be saved in state %s, the result is dropped: %s"
+                        .formatted(entity.getClass().getSimpleName(), entity.getId(), entity.stateAsString(), f.getFailureDetail())));
+        }    	
+     }
