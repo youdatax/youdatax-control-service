@@ -42,8 +42,8 @@ public class ContractDefinitionServiceImpl implements ContractDefinitionService 
     }
 
     @Override
-    public ContractDefinition findById(String contractDefinitionId) {
-        return transactionContext.execute(() -> store.findById(contractDefinitionId));
+    public ContractDefinition findById(String participantContextId, String contractDefinitionId) {
+        return transactionContext.execute(() -> store.findById(participantContextId, contractDefinitionId));
     }
 
     @Override
@@ -79,9 +79,9 @@ public class ContractDefinitionServiceImpl implements ContractDefinitionService 
     }
 
     @Override
-    public ServiceResult<ContractDefinition> delete(String contractDefinitionId) {
+    public ServiceResult<ContractDefinition> delete(String participantContextId, String contractDefinitionId) {
         return transactionContext.execute(() -> {
-            var deleteResult = store.deleteById(contractDefinitionId);
+            var deleteResult = store.deleteById(participantContextId, contractDefinitionId);
             var serviceResult = ServiceResult.from(deleteResult);
 
             serviceResult.onSuccess(deleted -> observable.invokeForEach(l -> l.deleted(deleted)));

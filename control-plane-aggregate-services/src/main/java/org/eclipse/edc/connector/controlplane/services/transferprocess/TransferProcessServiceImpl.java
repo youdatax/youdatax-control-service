@@ -24,6 +24,7 @@ import org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferProcess
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.TransferRequest;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.CompleteTransferCommand;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.InitiateTransferCommand;
+import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.NotifyDataFlowErroredCommand;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.NotifyPreparedCommand;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.NotifyStartedCommand;
 import org.eclipse.edc.connector.controlplane.transfer.spi.types.command.ResumeTransferCommand;
@@ -105,7 +106,7 @@ public class TransferProcessServiceImpl implements TransferProcessService {
 
     @Override
     public @NotNull ServiceResult<TransferProcess> initiateTransfer(ParticipantContext participantContext, TransferRequest request) {
-        var agreement = contractNegotiationStore.findContractAgreement(request.getContractId());
+        var agreement = contractNegotiationStore.findContractAgreement(participantContext.getId(), request.getContractId());
         if (agreement == null) {
             return ServiceResult.badRequest("Contract agreement with id %s not found".formatted(request.getContractId()));
         }
@@ -128,6 +129,11 @@ public class TransferProcessServiceImpl implements TransferProcessService {
 
     @Override
     public ServiceResult<Void> notifyStarted(NotifyStartedCommand command) {
+        return execute(command);
+    }
+
+    @Override
+    public ServiceResult<Void> notifyDataFlowErrored(NotifyDataFlowErroredCommand command) {
         return execute(command);
     }
 

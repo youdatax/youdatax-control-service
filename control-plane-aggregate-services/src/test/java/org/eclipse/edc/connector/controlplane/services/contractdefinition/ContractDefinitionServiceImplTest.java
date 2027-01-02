@@ -68,18 +68,18 @@ class ContractDefinitionServiceImplTest {
     @Test
     void findById_filtersById() {
         var definition = createContractDefinition();
-        when(store.findById(definition.getId())).thenReturn(definition);
+        when(store.findById("participantContextId", definition.getId())).thenReturn(definition);
 
-        var result = service.findById(definition.getId());
+        var result = service.findById("participantContextId", definition.getId());
 
         assertThat(result).matches(hasId(definition.getId()));
     }
 
     @Test
     void findById_returnsNullIfNotFound() {
-        when(store.findById(anyString())).thenReturn(null);
+        when(store.findById(anyString(), anyString())).thenReturn(null);
 
-        var result = service.findById("any");
+        var result = service.findById("participantContextId", "any");
 
         assertThat(result).isNull();
     }
@@ -135,7 +135,7 @@ class ContractDefinitionServiceImplTest {
     @Test
     void create_shouldNotCreateDefinitionIfTheStoreFails() {
         var definition = createContractDefinition();
-        when(store.findById(definition.getId())).thenReturn(null);
+        when(store.findById("participantContextId", definition.getId())).thenReturn(null);
         when(store.save(definition)).thenReturn(StoreResult.alreadyExists("Exists"));
 
         var inserted = service.create(definition);
@@ -148,9 +148,9 @@ class ContractDefinitionServiceImplTest {
     @Test
     void delete_shouldDeleteDefinitionIfItsNotReferencedByAnyAgreement() {
         var definition = createContractDefinition();
-        when(store.deleteById("assetId")).thenReturn(StoreResult.success(definition));
+        when(store.deleteById("participantContextId", "assetId")).thenReturn(StoreResult.success(definition));
 
-        var deleted = service.delete("assetId");
+        var deleted = service.delete("participantContextId", "assetId");
 
         assertThat(deleted.succeeded()).isTrue();
         assertThat(deleted.getContent()).matches(hasId(definition.getId()));
@@ -202,6 +202,7 @@ class ContractDefinitionServiceImplTest {
     private ContractDefinition createContractDefinition() {
         return ContractDefinition.Builder.newInstance()
                 .id(UUID.randomUUID().toString())
+                .participantContextId("participantContextId")
                 .accessPolicyId(UUID.randomUUID().toString())
                 .contractPolicyId(UUID.randomUUID().toString())
                 .build();

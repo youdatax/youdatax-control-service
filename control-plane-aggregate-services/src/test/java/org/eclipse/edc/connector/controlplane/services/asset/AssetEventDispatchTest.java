@@ -18,11 +18,11 @@ import org.eclipse.edc.connector.controlplane.asset.spi.domain.Asset;
 import org.eclipse.edc.connector.controlplane.asset.spi.event.AssetCreated;
 import org.eclipse.edc.connector.controlplane.asset.spi.event.AssetDeleted;
 import org.eclipse.edc.connector.controlplane.asset.spi.event.AssetEvent;
+import org.eclipse.edc.connector.controlplane.dataplane.spi.store.DataPlaneInstanceStore;
 import org.eclipse.edc.connector.controlplane.services.spi.asset.AssetService;
 import org.eclipse.edc.connector.controlplane.services.spi.protocol.ProtocolRemoteMessageDispatcher;
 import org.eclipse.edc.connector.controlplane.transfer.spi.flow.DataFlowController;
-import org.eclipse.edc.connector.dataplane.selector.spi.client.DataPlaneClientFactory;
-import org.eclipse.edc.connector.dataplane.selector.spi.store.DataPlaneInstanceStore;
+import org.eclipse.edc.controlplane.DataAddress;
 import org.eclipse.edc.junit.annotations.ComponentTest;
 import org.eclipse.edc.junit.extensions.RuntimeExtension;
 import org.eclipse.edc.junit.extensions.RuntimePerMethodExtension;
@@ -30,9 +30,6 @@ import org.eclipse.edc.protocol.spi.ProtocolWebhook;
 import org.eclipse.edc.spi.event.EventRouter;
 import org.eclipse.edc.spi.event.EventSubscriber;
 import org.eclipse.edc.spi.iam.IdentityService;
-import org.eclipse.edc.spi.types.domain.DataAddress;
-import org.eclipse.edc.validator.spi.DataAddressValidatorRegistry;
-import org.eclipse.edc.validator.spi.ValidationResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +54,6 @@ public class AssetEventDispatchTest {
         extension.registerServiceMock(ProtocolWebhook.class, mock());
         extension.registerServiceMock(DataPlaneInstanceStore.class, mock());
         extension.registerServiceMock(IdentityService.class, mock());
-        extension.registerServiceMock(DataPlaneClientFactory.class, mock());
         extension.registerServiceMock(DataFlowController.class, mock());
         extension.registerServiceMock(ProtocolRemoteMessageDispatcher.class, mock());
         extension.setConfiguration(Map.of(
@@ -67,11 +63,10 @@ public class AssetEventDispatchTest {
     }
 
     @Test
-    void shouldDispatchEventsOnAssetCreationAndDeletion(AssetService service, EventRouter eventRouter, DataAddressValidatorRegistry dataAddressValidatorRegistry) {
-        dataAddressValidatorRegistry.registerSourceValidator("type", a -> ValidationResult.success());
+    void shouldDispatchEventsOnAssetCreationAndDeletion(AssetService service, EventRouter eventRouter) {
         eventRouter.register(AssetEvent.class, eventSubscriber);
         var dataAddress = DataAddress.Builder.newInstance().type("type").build();
-        var asset = Asset.Builder.newInstance().id("assetId").dataAddress(dataAddress).build();
+        var asset = Asset.Builder.newInstance().id("assetId").participantContextId("participantContextId").dataAddress(dataAddress).build();
 
         service.create(asset);
         await().untilAsserted(() -> {
@@ -79,7 +74,7 @@ public class AssetEventDispatchTest {
         });
 
 
-        service.delete(asset.getId());
+        service.delete(asset.getParticipantContextId(), asset.getId());
         await().untilAsserted(() -> {
             verify(eventSubscriber).on(argThat(isEnvelopeOf(AssetDeleted.class)));
         });

@@ -36,17 +36,21 @@ import org.eclipse.edc.connector.controlplane.contract.spi.validation.ContractVa
 import org.eclipse.edc.connector.controlplane.contract.spi.validation.ValidatableConsumerOffer;
 import org.eclipse.edc.connector.controlplane.services.spi.contractnegotiation.ContractNegotiationProtocolService;
 import org.eclipse.edc.connector.controlplane.services.spi.protocol.ProtocolTokenValidator;
+import org.eclipse.edc.controlplane.ProcessRemoteMessage;
+import org.eclipse.edc.controlplane.ProtocolRemoteMessage;
 import org.eclipse.edc.participant.spi.ParticipantAgent;
+import org.eclipse.edc.participantcontext.spi.identity.ParticipantIdentityResolver;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.policy.model.PolicyType;
+import org.eclipse.edc.query.CriterionOperatorRegistryImpl;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
+import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.result.StoreResult;
-import org.eclipse.edc.spi.types.domain.message.ProcessRemoteMessage;
-import org.eclipse.edc.spi.types.domain.message.RemoteMessage;
+import org.eclipse.edc.store.ReflectionBasedQueryResolver;
 import org.eclipse.edc.transaction.spi.NoopTransactionContext;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.jspecify.annotations.NonNull;
@@ -62,8 +66,12 @@ import org.junit.jupiter.params.support.ParameterDeclarations;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static java.util.Collections.emptyMap;
@@ -72,27 +80,34 @@ import static org.assertj.core.api.Assertions.entry;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiation.Type.CONSUMER;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiation.Type.PROVIDER;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.ACCEPTED;
+import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.ACCEPTING;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.AGREED;
+import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.AGREEING;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.FINALIZED;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.INITIAL;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.OFFERED;
+import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.OFFERING;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.REQUESTED;
+import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.REQUESTING;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.TERMINATED;
 import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.VERIFIED;
+import static org.eclipse.edc.connector.controlplane.contract.spi.types.negotiation.ContractNegotiationStates.VERIFYING;
 import static org.eclipse.edc.connector.controlplane.services.contractnegotiation.ContractNegotiationProtocolServiceImplTest.TestFunctions.contractOffer;
 import static org.eclipse.edc.connector.controlplane.services.contractnegotiation.ContractNegotiationProtocolServiceImplTest.TestFunctions.createContractDefinition;
 import static org.eclipse.edc.connector.controlplane.services.contractnegotiation.ContractNegotiationProtocolServiceImplTest.TestFunctions.createPolicy;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
+import static org.eclipse.edc.spi.query.Criterion.criterion;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.BAD_REQUEST;
-import static org.eclipse.edc.spi.result.ServiceFailure.Reason.CONFLICT;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.NOT_FOUND;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.UNAUTHORIZED;
+import static org.eclipse.edc.spi.result.ServiceFailure.Reason.UNAVAILABLE;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -103,7 +118,7 @@ import static org.mockito.Mockito.when;
 class ContractNegotiationProtocolServiceImplTest {
 
     private final ParticipantContext participantContext = ParticipantContext.Builder.newInstance()
-            .participantContextId("participantContextId")
+            .id("participantContextId")
             .identity("participantId")
             .build();
     private final ContractNegotiationStore store = mock();
@@ -112,22 +127,24 @@ class ContractNegotiationProtocolServiceImplTest {
     private final ConsumerOfferResolver consumerOfferResolver = mock();
     private final ContractNegotiationListener listener = mock();
     private final ProtocolTokenValidator protocolTokenValidator = mock();
+    private final ParticipantIdentityResolver identityResolver = mock();
     private ContractNegotiationProtocolService service;
 
     @BeforeEach
     void setUp() {
         when(store.save(any())).thenReturn(StoreResult.success());
+        when(identityResolver.getParticipantId(any(), any())).thenReturn("consumerId");
         var observable = new ContractNegotiationObservableImpl();
         observable.registerListener(listener);
         service = new ContractNegotiationProtocolServiceImpl(store, transactionContext, validationService,
-                consumerOfferResolver, protocolTokenValidator, observable, mock(), mock());
+                consumerOfferResolver, protocolTokenValidator, observable, identityResolver, mock(), mock());
     }
 
     @Nested
     class NotifyRequested {
         @Test
         void shouldInitiateNegotiation_whenNegotiationDoesNotExist() {
-            var participantAgent = participantAgent();
+            var participantAgent = new ParticipantAgent("counterPartyId", Map.of("claim", "value"), emptyMap());
             var tokenRepresentation = tokenRepresentation();
             var contractOffer = contractOffer();
             var message = ContractRequestMessage.Builder.newInstance()
@@ -141,8 +158,8 @@ class ContractNegotiationProtocolServiceImplTest {
             var contractPolicy = createPolicy();
             var validatableOffer = ValidatableConsumerOffer.Builder.newInstance().offerId(offerId)
                     .accessPolicy(createPolicy()).contractPolicy(contractPolicy).contractDefinition(createContractDefinition()).build();
-            when(consumerOfferResolver.resolveOffer(contractOffer.getId())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(consumerOfferResolver.resolveOffer(participantContext.getId(), contractOffer.getId())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.notFound("not found"));
             when(validationService.validateInitialOffer(participantAgent, validatableOffer)).thenReturn(Result.success());
 
@@ -158,6 +175,7 @@ class ContractNegotiationProtocolServiceImplTest {
                 assertThat(n.getProtocol()).isEqualTo(message.getProtocol());
                 assertThat(n.getCorrelationId()).isEqualTo(message.getConsumerPid());
                 assertThat(n.getContractOffers()).hasSize(1);
+                assertThat(n.getClaims()).isEqualTo(Map.of("claim", "value"));
                 assertThat(n.getLastContractOffer()).usingRecursiveComparison().isEqualTo(ContractOffer.Builder.newInstance()
                         .id(offerId.toString())
                         .policy(contractPolicy.toBuilder().type(PolicyType.OFFER).target(offerId.assetIdPart()).build())
@@ -170,8 +188,98 @@ class ContractNegotiationProtocolServiceImplTest {
         }
 
         @Test
+        void shouldReturnExistingNegotiation_whenInitialRequestIsRepeated() {
+            var existing = contractNegotiationBuilder().id("providerPid").type(PROVIDER).state(REQUESTED.code())
+                    .correlationId("consumerPid").counterPartyId("counterPartyId").build();
+            when(store.queryNegotiations(any())).thenAnswer(i -> Stream.of(existing));
+
+            var result = notifyInitialRequest("counterPartyId");
+
+            assertThat(result).isSucceeded().isSameAs(existing);
+            verify(store, never()).save(any());
+            verifyNoInteractions(listener);
+            var query = ArgumentCaptor.forClass(QuerySpec.class);
+            verify(store).queryNegotiations(query.capture());
+            assertThat(query.getValue().getFilterExpression()).contains(
+                    criterion("participantContextId", "=", participantContext.getId()),
+                    criterion("correlationId", "=", "consumerPid"),
+                    criterion("type", "=", PROVIDER.name()),
+                    criterion("counterPartyId", "=", "counterPartyId"));
+        }
+
+        @Test
+        void shouldInitiateNegotiation_whenExistingNegotiationBelongsToAnotherCounterParty() {
+            var existing = contractNegotiationBuilder().id("providerPid").type(PROVIDER).state(REQUESTED.code())
+                    .correlationId("consumerPid").counterPartyId("anotherCounterPartyId").build();
+            storeContains(List.of(existing));
+
+            var result = notifyInitialRequest("counterPartyId");
+
+            assertThat(result).isSucceeded().isNotSameAs(existing);
+            verify(store).save(argThat(negotiation -> !negotiation.getId().equals("providerPid")));
+        }
+
+        @Test
+        void shouldInitiateNegotiation_whenExistingNegotiationIsConsumerSide() {
+            var existing = contractNegotiationBuilder().id("consumerSideId").type(CONSUMER).state(REQUESTED.code())
+                    .correlationId("consumerPid").counterPartyId("counterPartyId").build();
+            storeContains(List.of(existing));
+
+            var result = notifyInitialRequest("counterPartyId");
+
+            assertThat(result).isSucceeded().isNotSameAs(existing);
+            verify(store).save(argThat(negotiation -> negotiation.getType() == PROVIDER));
+        }
+
+        @Test
+        void shouldReturnExistingNegotiation_whenMoreThanTheDefaultQueryLimitShareTheConsumerPid() {
+            var negotiations = new ArrayList<ContractNegotiation>();
+            IntStream.range(0, 30).forEach(i -> negotiations.add(contractNegotiationBuilder().id("other-" + i).type(PROVIDER)
+                    .state(REQUESTED.code()).correlationId("consumerPid").counterPartyId("anotherCounterPartyId").build()));
+            IntStream.range(0, 30).forEach(i -> negotiations.add(contractNegotiationBuilder().id("consumer-" + i).type(CONSUMER)
+                    .state(REQUESTED.code()).correlationId("consumerPid").counterPartyId("counterPartyId").build()));
+            var existing = contractNegotiationBuilder().id("providerPid").type(PROVIDER).state(REQUESTED.code())
+                    .correlationId("consumerPid").counterPartyId("counterPartyId").build();
+            negotiations.add(existing);
+            storeContains(negotiations);
+
+            var result = notifyInitialRequest("counterPartyId");
+
+            assertThat(result).isSucceeded().isSameAs(existing);
+            verify(store, never()).save(any());
+        }
+
+        /**
+         * The store answers the queries over the given negotiations, in their order, applying the filter and the limit
+         * of the query, as the in-memory store does.
+         */
+        private void storeContains(List<ContractNegotiation> negotiations) {
+            var resolver = new ReflectionBasedQueryResolver<>(ContractNegotiation.class, CriterionOperatorRegistryImpl.ofDefaults());
+            when(store.queryNegotiations(any())).thenAnswer(i -> resolver.query(negotiations.stream(), i.getArgument(0)));
+        }
+
+        private ServiceResult<ContractNegotiation> notifyInitialRequest(String counterPartyIdentity) {
+            var participantAgent = new ParticipantAgent(counterPartyIdentity, Map.of(), emptyMap());
+            var tokenRepresentation = tokenRepresentation();
+            var contractOffer = contractOffer();
+            var message = ContractRequestMessage.Builder.newInstance()
+                    .callbackAddress("callbackAddress")
+                    .protocol("protocol")
+                    .contractOffer(contractOffer)
+                    .consumerPid("consumerPid")
+                    .build();
+            var validatableOffer = ValidatableConsumerOffer.Builder.newInstance().offerId(ContractOfferId.create("any", "any"))
+                    .accessPolicy(createPolicy()).contractPolicy(createPolicy()).contractDefinition(createContractDefinition()).build();
+            when(consumerOfferResolver.resolveOffer(participantContext.getId(), contractOffer.getId())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(validationService.validateInitialOffer(participantAgent, validatableOffer)).thenReturn(Result.success());
+
+            return service.notifyRequested(participantContext, message, tokenRepresentation);
+        }
+
+        @Test
         void shouldTransitionToRequested_whenNegotiationFound() {
-            var participantAgent = participantAgent();
+            var participantAgent = new ParticipantAgent("counterPartyId", Map.of("claim", "value"), emptyMap());
             var tokenRepresentation = tokenRepresentation();
             var contractOffer = contractOffer();
             var negotiation = contractNegotiationBuilder().state(OFFERED.code()).type(PROVIDER).contractOffer(contractOffer()).build();
@@ -188,8 +296,8 @@ class ContractNegotiationProtocolServiceImplTest {
             var contractPolicy = createPolicy();
             var validatableOffer = ValidatableConsumerOffer.Builder.newInstance().offerId(offerId)
                     .accessPolicy(createPolicy()).contractPolicy(contractPolicy).contractDefinition(createContractDefinition()).build();
-            when(consumerOfferResolver.resolveOffer(contractOffer.getId())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(consumerOfferResolver.resolveOffer(participantContext.getId(), contractOffer.getId())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
             when(store.findById(any())).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
             when(validationService.validateInitialOffer(participantAgent, validatableOffer)).thenReturn(Result.success());
@@ -205,6 +313,7 @@ class ContractNegotiationProtocolServiceImplTest {
                 assertThat(n.getState()).isEqualTo(REQUESTED.code());
                 assertThat(n.getProtocol()).isEqualTo(message.getProtocol());
                 assertThat(n.getContractOffers()).hasSize(2);
+                assertThat(n.getClaims()).isEqualTo(Map.of("claim", "value"));
                 assertThat(n.getLastContractOffer()).usingRecursiveComparison().isEqualTo(ContractOffer.Builder.newInstance()
                         .id(offerId.toString())
                         .policy(contractPolicy.toBuilder().type(PolicyType.OFFER).target(offerId.assetIdPart()).build())
@@ -214,6 +323,37 @@ class ContractNegotiationProtocolServiceImplTest {
             verify(listener).requested(any());
             verify(validationService).validateInitialOffer(participantAgent, validatableOffer);
             verify(transactionContext, atLeastOnce()).execute(any(TransactionContext.ResultTransactionBlock.class));
+        }
+
+        @Test
+        void shouldReturnNotFound_whenNegotiationBelongsToAnotherParticipantContext() {
+            var participantAgent = participantAgent();
+            var tokenRepresentation = tokenRepresentation();
+            var contractOffer = contractOffer();
+            var negotiation = contractNegotiationBuilder().participantContextId("otherParticipantContextId")
+                    .state(OFFERED.code()).type(PROVIDER).contractOffer(contractOffer()).build();
+            var message = ContractRequestMessage.Builder.newInstance()
+                    .callbackAddress("callbackAddress")
+                    .protocol("protocol")
+                    .processId("providerPid")
+                    .contractOffer(contractOffer)
+                    .consumerPid("consumerPid")
+                    .providerPid("providerPid")
+                    .build();
+
+            var validatableOffer = ValidatableConsumerOffer.Builder.newInstance().offerId(ContractOfferId.create("any", "any"))
+                    .accessPolicy(createPolicy()).contractPolicy(createPolicy()).contractDefinition(createContractDefinition()).build();
+            when(consumerOfferResolver.resolveOffer(participantContext.getId(), contractOffer.getId())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(validationService.validateInitialOffer(participantAgent, validatableOffer)).thenReturn(Result.success());
+            when(store.findById("providerPid")).thenReturn(negotiation);
+
+            var result = service.notifyRequested(participantContext, message, tokenRepresentation);
+
+            assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(NOT_FOUND);
+            verify(store, never()).findByIdAndLease(any());
+            verify(store, never()).save(any());
+            verifyNoInteractions(listener);
         }
 
         @Test
@@ -229,7 +369,7 @@ class ContractNegotiationProtocolServiceImplTest {
             var validatableOffer = mock(ValidatableConsumerOffer.class);
 
             when(validatableOffer.getContractPolicy()).thenReturn(createPolicy());
-            when(consumerOfferResolver.resolveOffer(contractOffer.getId())).thenReturn(ServiceResult.notFound(""));
+            when(consumerOfferResolver.resolveOffer(participantContext.getId(), contractOffer.getId())).thenReturn(ServiceResult.notFound(""));
 
             var result = service.notifyRequested(participantContext, message, tokenRepresentation);
 
@@ -249,8 +389,8 @@ class ContractNegotiationProtocolServiceImplTest {
                     .build();
 
             var validatableOffer = createValidatableConsumerOffer();
-            when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(eq(participantContext), any(), any(), any(), eq(message)))
+            when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(eq(participantContext), any(), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
             when(validationService.validateInitialOffer(any(), any())).thenReturn(Result.failure("inital offer not valid"));
 
@@ -276,7 +416,7 @@ class ContractNegotiationProtocolServiceImplTest {
                     .contractOffer(contractOffer)
                     .providerPid("providerPid")
                     .build();
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
 
             var result = service.notifyOffered(participantContext, message, tokenRepresentation);
@@ -302,7 +442,7 @@ class ContractNegotiationProtocolServiceImplTest {
 
         @Test
         void shouldTransitionToOffered_whenNegotiationAlreadyExist() {
-            var processId = "processId";
+            var processId = "providerPid";
             var participantAgent = participantAgent();
             var tokenRepresentation = tokenRepresentation();
             var contractOffer = contractOffer();
@@ -316,7 +456,7 @@ class ContractNegotiationProtocolServiceImplTest {
                     .build();
             var negotiation = contractNegotiationBuilder().type(CONSUMER).state(REQUESTED.code()).contractOffer(contractOffer()).build();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent));
             when(store.findById(processId)).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -344,7 +484,7 @@ class ContractNegotiationProtocolServiceImplTest {
                     .consumerPid("consumerPid")
                     .providerPid("providerPid")
                     .build();
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.notFound("not found"));
 
@@ -371,7 +511,7 @@ class ContractNegotiationProtocolServiceImplTest {
                 .type(ContractNegotiationEventMessage.Type.ACCEPTED)
                 .policy(Policy.Builder.newInstance().build())
                 .build();
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                 .thenReturn(ServiceResult.success(participantAgent));
         when(store.findById(any())).thenReturn(contractNegotiation);
         when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(contractNegotiation));
@@ -392,6 +532,34 @@ class ContractNegotiationProtocolServiceImplTest {
     class NotifyAgreed {
 
         @Test
+        void shouldReturnBadRequest_whenConsumerIsNotTheParticipant() {
+            var negotiation = contractNegotiationBuilder().type(CONSUMER).state(REQUESTED.code())
+                    .contractOffer(contractOffer()).build();
+            var participantAgent = new ParticipantAgent("providerId", emptyMap(), emptyMap());
+            var tokenRepresentation = tokenRepresentation();
+            var message = ContractAgreementMessage.Builder.newInstance()
+                    .protocol("protocol")
+                    .counterPartyAddress("http://any")
+                    .processId("processId")
+                    .consumerPid("consumerPid")
+                    .providerPid("providerPid")
+                    .contractAgreement(createContractAgreementBuilder().consumerId("another-participant").build())
+                    .build();
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(store.findById(any())).thenReturn(negotiation);
+            when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
+            when(validationService.validateRequest(eq(participantAgent), any(ContractNegotiation.class))).thenReturn(Result.success());
+            when(validationService.validateConfirmed(any(), any(), any())).thenReturn(Result.success());
+
+            var result = service.notifyAgreed(participantContext, message, tokenRepresentation);
+
+            assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(BAD_REQUEST);
+            verify(identityResolver).getParticipantId(negotiation.getParticipantContextId(), negotiation.getProtocol());
+            verify(store, never()).save(any());
+            verifyNoInteractions(listener);
+        }
+
+        @Test
         void shouldTransitionToAgreed() {
             var negotiationConsumerRequested = contractNegotiationBuilder().type(CONSUMER).state(REQUESTED.code())
                     .contractOffer(contractOffer()).build();
@@ -409,7 +577,7 @@ class ContractNegotiationProtocolServiceImplTest {
                     .contractAgreement(contractAgreement)
                     .build();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
             when(store.findById(any())).thenReturn(negotiationConsumerRequested);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiationConsumerRequested));
             when(validationService.validateRequest(eq(participantAgent), any(ContractNegotiation.class))).thenReturn(Result.success());
@@ -457,7 +625,7 @@ class ContractNegotiationProtocolServiceImplTest {
                     .providerPid("providerPid")
                     .build();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
             when(store.findById(any())).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
             when(validationService.validateRequest(any(ParticipantAgent.class), any(ContractNegotiation.class))).thenReturn(Result.success());
@@ -493,7 +661,7 @@ class ContractNegotiationProtocolServiceImplTest {
                 .build();
         var tokenRepresentation = tokenRepresentation();
 
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                 .thenReturn(ServiceResult.success(participantAgent()));
         when(store.findById(any())).thenReturn(negotiation);
         when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -524,7 +692,7 @@ class ContractNegotiationProtocolServiceImplTest {
                 .build();
         var tokenRepresentation = tokenRepresentation();
 
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                 .thenReturn(ServiceResult.success(participantAgent()));
         when(store.findById(any())).thenReturn(negotiation);
         when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -549,7 +717,7 @@ class ContractNegotiationProtocolServiceImplTest {
         var contractOffer = contractOffer();
         var negotiation = contractNegotiationBuilder().id(id).type(PROVIDER).contractOffer(contractOffer).state(VERIFIED.code()).build();
 
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), any()))
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any()))
                 .thenReturn(ServiceResult.success(participantAgent));
         when(store.findById(id)).thenReturn(negotiation);
         when(validationService.validateRequest(participantAgent, negotiation)).thenReturn(Result.success());
@@ -565,7 +733,7 @@ class ContractNegotiationProtocolServiceImplTest {
     @Test
     void findById_shouldReturnNotFound_whenNegotiationNotFound() {
         var tokenRepresentation = tokenRepresentation();
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), any()))
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any()))
                 .thenReturn(ServiceResult.success(participantAgent()));
         when(store.findById(any())).thenReturn(null);
 
@@ -585,7 +753,7 @@ class ContractNegotiationProtocolServiceImplTest {
         var tokenRepresentation = tokenRepresentation();
         var contractOffer = contractOffer();
 
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), any())).thenReturn(ServiceResult.success(participantAgent));
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any())).thenReturn(ServiceResult.success(participantAgent));
 
         var negotiation = contractNegotiationBuilder().id(id).type(PROVIDER).contractOffer(contractOffer).state(VERIFIED.code()).build();
 
@@ -604,9 +772,9 @@ class ContractNegotiationProtocolServiceImplTest {
 
     @ParameterizedTest
     @ArgumentsSource(NotifyArguments.class)
-    <M extends RemoteMessage> void notify_shouldReturnNotFound_whenNotFound(MethodCall<M> methodCall, M message) {
+    <M extends ProtocolRemoteMessage> void notify_shouldReturnNotFound_whenNotFound(MethodCall<M> methodCall, M message) {
         var tokenRepresentation = tokenRepresentation();
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                 .thenReturn(ServiceResult.success(participantAgent()));
         when(store.findByIdAndLease(any())).thenReturn(StoreResult.notFound("not found"));
 
@@ -622,11 +790,56 @@ class ContractNegotiationProtocolServiceImplTest {
 
     @ParameterizedTest
     @ArgumentsSource(NotifyArguments.class)
-    <M extends RemoteMessage> void notify_shouldReturnBadRequest_whenRequestValidationFails(MethodCall<M> methodCall, M message) {
+    <M extends ProtocolRemoteMessage> void notify_shouldReturnUnavailable_whenNegotiationIsLeased(MethodCall<M> methodCall, M message) {
         var tokenRepresentation = tokenRepresentation();
         var validatableOffer = createValidatableConsumerOffer();
-        when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+        when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
+                .thenReturn(ServiceResult.success(participantAgent()));
+        when(store.findById(any())).thenReturn(createContractNegotiationOffered());
+        when(store.findByIdAndLease(any())).thenReturn(StoreResult.alreadyLeased("leased"));
+        when(validationService.validateInitialOffer(any(ParticipantAgent.class), isA(ValidatableConsumerOffer.class)))
+                .thenReturn(Result.success());
+        when(validationService.validateRequest(any(ParticipantAgent.class), any(ContractNegotiation.class))).thenReturn(Result.success());
+
+        var result = methodCall.call(service, participantContext, message, tokenRepresentation);
+
+        assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(UNAVAILABLE);
+        verify(store, never()).save(any());
+        verify(store, never()).breakLease(any());
+        verifyNoInteractions(listener);
+    }
+
+    @ParameterizedTest
+    @ArgumentsSource(NotifyArguments.class)
+    <M extends ProtocolRemoteMessage> void notify_shouldVerifyTokenOutsideTransaction(MethodCall<M> methodCall, M message) {
+        var tokenRepresentation = tokenRepresentation();
+        var inTransaction = trackTransaction();
+        var verifiedInTransaction = new ArrayList<Boolean>();
+        when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(createValidatableConsumerOffer()));
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenAnswer(i -> {
+            verifiedInTransaction.add(inTransaction.get());
+            return ServiceResult.success(participantAgent());
+        });
+        when(store.findById(any())).thenReturn(createContractNegotiationOffered());
+        when(store.findByIdAndLease(any())).thenReturn(StoreResult.alreadyLeased("leased"));
+        when(validationService.validateInitialOffer(any(ParticipantAgent.class), isA(ValidatableConsumerOffer.class)))
+                .thenReturn(Result.success());
+        when(validationService.validateRequest(any(ParticipantAgent.class), any(ContractNegotiation.class))).thenReturn(Result.success());
+
+        methodCall.call(service, participantContext, message, tokenRepresentation);
+
+        assertThat(verifiedInTransaction).containsExactly(false);
+        verify(store).findByIdAndLease(any());
+    }
+
+    @ParameterizedTest
+    @ArgumentsSource(NotifyArguments.class)
+    <M extends ProtocolRemoteMessage> void notify_shouldReturnBadRequestWithoutLeasing_whenRequestValidationFails(MethodCall<M> methodCall, M message) {
+        var tokenRepresentation = tokenRepresentation();
+        var validatableOffer = createValidatableConsumerOffer();
+        when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message)))
                 .thenReturn(ServiceResult.success(participantAgent()));
         when(store.findById(any())).thenReturn(createContractNegotiationOffered());
         when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(createContractNegotiationOffered()));
@@ -638,53 +851,72 @@ class ContractNegotiationProtocolServiceImplTest {
         var result = methodCall.call(service, participantContext, message, tokenRepresentation);
 
         assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(BAD_REQUEST);
-        verify(store).breakLease(any());
+        verify(store, never()).findByIdAndLease(any());
+        verify(store, never()).breakLease(any());
         verifyNoInteractions(listener);
     }
 
     @ParameterizedTest
     @ArgumentsSource(NotifyArguments.class)
-    <M extends RemoteMessage> void notify_shouldReturnUnauthorized_whenTokenValidationFails(MethodCall<M> methodCall, M message) {
+    <M extends ProtocolRemoteMessage> void notify_shouldReturnUnauthorized_whenTokenValidationFails(MethodCall<M> methodCall, M message) {
         var tokenRepresentation = tokenRepresentation();
         var validatableOffer = mock(ValidatableConsumerOffer.class);
 
         when(validatableOffer.getContractPolicy()).thenReturn(createPolicy());
         when(validatableOffer.getContractDefinition()).thenReturn(createContractDefinition());
-        when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
+        when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
         when(store.findById(any())).thenReturn(createContractNegotiationOffered());
-        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any(), eq(message))).thenReturn(ServiceResult.unauthorized("unauthorized"));
+        when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.unauthorized("unauthorized"));
 
         var result = methodCall.call(service, participantContext, message, tokenRepresentation);
 
         assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(UNAUTHORIZED);
+        verify(store, never()).findByIdAndLease(any());
         verify(store, never()).save(any());
         verifyNoInteractions(listener);
     }
 
     @ParameterizedTest
     @ArgumentsSource(NotifyArguments.class)
-    <M extends RemoteMessage> void notify_shouldReturnNotFound_whenParticipantContextNotMatch(MethodCall<M> methodCall, M message) {
+    <M extends ProtocolRemoteMessage> void notify_shouldReturnNotFound_whenParticipantContextNotMatch(MethodCall<M> methodCall, M message) {
         var tokenRepresentation = tokenRepresentation();
 
         var cn = createContractNegotiationOffered();
         when(store.findById(any())).thenReturn(cn);
         when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(cn));
         var wrongParticipantContext = ParticipantContext.Builder.newInstance()
-                .participantContextId("wrongParticipantContext")
+                .id("wrongParticipantContext")
                 .identity("wrongParticipantId")
                 .build();
-        when(protocolTokenValidator.verify(eq(wrongParticipantContext), eq(tokenRepresentation), any(), any(), eq(message)))
+        when(protocolTokenValidator.verify(eq(wrongParticipantContext), eq(tokenRepresentation), any(), eq(message)))
                 .thenReturn(ServiceResult.success(participantAgent()));
         if (!(message instanceof ContractRequestMessage)) {
             var result = methodCall.call(service, wrongParticipantContext, message, tokenRepresentation);
 
             assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(NOT_FOUND);
+            verify(store, never()).findByIdAndLease(any());
             verify(store, never()).save(any());
             verifyNoInteractions(listener);
         }
 
     }
 
+
+    /**
+     * Makes the transaction context track whether a transaction block is running.
+     */
+    private AtomicBoolean trackTransaction() {
+        var inTransaction = new AtomicBoolean();
+        doAnswer(invocation -> {
+            inTransaction.set(true);
+            try {
+                return invocation.getArgument(0, TransactionContext.ResultTransactionBlock.class).execute();
+            } finally {
+                inTransaction.set(false);
+            }
+        }).when(transactionContext).execute(any(TransactionContext.ResultTransactionBlock.class));
+        return inTransaction;
+    }
 
     private ParticipantAgent participantAgent() {
         return new ParticipantAgent("counterPartyId", emptyMap(), emptyMap());
@@ -706,7 +938,7 @@ class ContractNegotiationProtocolServiceImplTest {
                 .counterPartyId("connectorId")
                 .counterPartyAddress("counterPartyAddress")
                 .protocol("protocol")
-                .participantContextId(participantContext.getParticipantContextId())
+                .participantContextId(participantContext.getId())
                 .stateTimestamp(Instant.now().toEpochMilli());
     }
 
@@ -823,8 +1055,8 @@ class ContractNegotiationProtocolServiceImplTest {
             var negotiation = contractNegotiationBuilder().state(currentState.code()).type(type).contractOffer(offer)
                     .contractAgreement(createContractAgreementBuilder().build()).build();
             var validatableOffer = createValidatableConsumerOffer();
-            when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(any(), any(), any(), any(), eq(message)))
+            when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(any(), any(), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
             when(store.findById(any())).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -851,8 +1083,8 @@ class ContractNegotiationProtocolServiceImplTest {
             var negotiation = contractNegotiationBuilder().state(currentState.code()).type(type).contractOffer(offer).build();
             negotiation.protocolMessageReceived(message.getId());
             var validatableOffer = createValidatableConsumerOffer();
-            when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(any(), any(), any(), any(), eq(message)))
+            when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(any(), any(), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
             when(store.findById(any())).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -871,13 +1103,13 @@ class ContractNegotiationProtocolServiceImplTest {
 
         @ParameterizedTest
         @ArgumentsSource(NotifyArguments.class)
-        <M extends ProcessRemoteMessage> void notify_shouldReturnConflict_whenFinalizedState(MethodCall<M> methodCall, M message,
+        <M extends ProcessRemoteMessage> void notify_shouldReturnBadRequest_whenFinalizedState(MethodCall<M> methodCall, M message,
                                                                                              ContractNegotiation.Type type) {
             var offer = contractOffer();
             var negotiation = contractNegotiationBuilder().state(FINALIZED.code()).type(type).contractOffer(offer).build();
             var validatableOffer = createValidatableConsumerOffer();
-            when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(any(), any(), any(), any(), eq(message)))
+            when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(any(), any(), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
             when(store.findById(any())).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -889,20 +1121,47 @@ class ContractNegotiationProtocolServiceImplTest {
             var result = methodCall.call(service, participantContext, message, tokenRepresentation());
 
             assertThat(result).isFailed().satisfies(failure -> {
-                assertThat(failure.getReason()).isEqualTo(CONFLICT);
+                assertThat(failure.getReason()).isEqualTo(BAD_REQUEST);
             });
             verifyNoInteractions(listener);
         }
 
         @ParameterizedTest
+        @ArgumentsSource(NotReadyYetArguments.class)
+        <M extends ProcessRemoteMessage> void notify_shouldReturnUnavailable_whenNegotiationIsStillSendingItsOwnMessage(
+                MethodCall<M> methodCall, M message, ContractNegotiation.Type type, ContractNegotiationStates sendingState) {
+            var offer = contractOffer();
+            var negotiation = contractNegotiationBuilder().state(sendingState.code()).type(type).contractOffer(offer).build();
+            var validatableOffer = createValidatableConsumerOffer();
+            when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(any(), any(), any(), eq(message)))
+                    .thenReturn(ServiceResult.success(participantAgent()));
+            when(store.findById(any())).thenReturn(negotiation);
+            when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
+            when(validationService.validateRequest(any(ParticipantAgent.class), any(ContractNegotiation.class))).thenReturn(Result.success());
+            when(validationService.validateInitialOffer(any(ParticipantAgent.class), any(ValidatableConsumerOffer.class)))
+                    .thenAnswer(i -> Result.success());
+            when(validationService.validateConfirmed(any(ParticipantAgent.class), any(), any())).thenAnswer(i -> Result.success(negotiation));
+
+            var result = methodCall.call(service, participantContext, message, tokenRepresentation());
+
+            // the message arrived before the acknowledgement of the negotiation's own message: the counter-party retries it
+            assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(UNAVAILABLE);
+            assertThat(negotiation.getState()).isEqualTo(sendingState.code());
+            verify(store, never()).save(any());
+            verify(store).breakLease(negotiation);
+            verifyNoInteractions(listener);
+        }
+
+        @ParameterizedTest
         @ArgumentsSource(NotifyArguments.class)
-        <M extends ProcessRemoteMessage> void notify_shouldReturnConflict_whenTerminatedState(MethodCall<M> methodCall, M message,
+        <M extends ProcessRemoteMessage> void notify_shouldReturnBadRequest_whenTerminatedState(MethodCall<M> methodCall, M message,
                                                                                               ContractNegotiation.Type type) {
             var offer = contractOffer();
             var negotiation = contractNegotiationBuilder().state(TERMINATED.code()).type(type).contractOffer(offer).build();
             var validatableOffer = createValidatableConsumerOffer();
-            when(consumerOfferResolver.resolveOffer(any())).thenReturn(ServiceResult.success(validatableOffer));
-            when(protocolTokenValidator.verify(any(), any(), any(), any(), eq(message)))
+            when(consumerOfferResolver.resolveOffer(any(), any())).thenReturn(ServiceResult.success(validatableOffer));
+            when(protocolTokenValidator.verify(any(), any(), any(), eq(message)))
                     .thenReturn(ServiceResult.success(participantAgent()));
             when(store.findById(any())).thenReturn(negotiation);
             when(store.findByIdAndLease(any())).thenReturn(StoreResult.success(negotiation));
@@ -914,9 +1173,45 @@ class ContractNegotiationProtocolServiceImplTest {
             var result = methodCall.call(service, participantContext, message, tokenRepresentation());
 
             assertThat(result).isFailed().satisfies(failure -> {
-                assertThat(failure.getReason()).isEqualTo(CONFLICT);
+                assertThat(failure.getReason()).isEqualTo(BAD_REQUEST);
             });
             verifyNoInteractions(listener);
+        }
+    }
+
+    /**
+     * The messages of {@link NotifyArguments}, each with the sending states in which it arrives before the
+     * acknowledgement of the receiver's own preceding message.
+     */
+    private static class NotReadyYetArguments implements ArgumentsProvider {
+
+        @Override
+        public @NonNull Stream<? extends Arguments> provideArguments(@NonNull ParameterDeclarations parameters, @NonNull ExtensionContext context) {
+            return new NotifyArguments().provideArguments(parameters, context)
+                    .flatMap(arguments -> {
+                        var values = arguments.get();
+                        return sendingStates(values[1]).stream()
+                                .map(state -> Arguments.of(values[0], values[1], values[2], state));
+                    });
+        }
+
+        private static List<ContractNegotiationStates> sendingStates(Object message) {
+            if (message instanceof ContractRequestMessage) {
+                return List.of(OFFERING);
+            }
+            if (message instanceof ContractOfferMessage) {
+                return List.of(REQUESTING);
+            }
+            if (message instanceof ContractAgreementMessage) {
+                return List.of(REQUESTING, ACCEPTING);
+            }
+            if (message instanceof ContractAgreementVerificationMessage) {
+                return List.of(AGREEING);
+            }
+            if (message instanceof ContractNegotiationEventMessage event) {
+                return event.getType() == ContractNegotiationEventMessage.Type.ACCEPTED ? List.of(OFFERING) : List.of(VERIFYING);
+            }
+            return List.of();
         }
     }
 
@@ -938,7 +1233,7 @@ class ContractNegotiationProtocolServiceImplTest {
     }
 
     @FunctionalInterface
-    private interface MethodCall<M extends RemoteMessage> {
+    private interface MethodCall<M extends ProtocolRemoteMessage> {
         ServiceResult<?> call(ContractNegotiationProtocolService service, ParticipantContext participantContext, M message, TokenRepresentation token);
     }
 }

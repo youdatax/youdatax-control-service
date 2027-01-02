@@ -36,13 +36,16 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
+import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.spi.query.Criterion.criterion;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.CONFLICT;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.NOT_FOUND;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -60,9 +63,9 @@ class PolicyDefinitionServiceImplTest {
 
     @Test
     void findById_shouldRelyOnPolicyStore() {
-        when(policyStore.findById("policyId")).thenReturn(createPolicy("policyId"));
+        when(policyStore.findById("participantContextId", "policyId")).thenReturn(createPolicy("policyId"));
 
-        var policy = policyServiceImpl.findById("policyId");
+        var policy = policyServiceImpl.findById("participantContextId", "policyId");
 
         assertThat(policy).isEqualTo(createPolicy("policyId"));
     }
@@ -147,10 +150,10 @@ class PolicyDefinitionServiceImplTest {
     @Test
     void delete_shouldDeletePolicyIfItsNotReferencedByAnyContractDefinition() {
         when(contractDefinitionStore.findAll(any())).thenReturn(Stream.empty(), Stream.empty());
-        when(policyStore.findById(any())).thenReturn(createPolicy("policyId"));
-        when(policyStore.delete("policyId")).thenReturn(StoreResult.success(createPolicy("policyId")));
+        when(policyStore.findById(any(), any())).thenReturn(createPolicy("policyId"));
+        when(policyStore.delete("participantContextId", "policyId")).thenReturn(StoreResult.success(createPolicy("policyId")));
 
-        var deleted = policyServiceImpl.deleteById("policyId");
+        var deleted = policyServiceImpl.deleteById("participantContextId", "policyId");
 
         assertThat(deleted.succeeded()).isTrue();
         assertThat(deleted.getContent()).matches(hasId("policyId"));
@@ -159,7 +162,8 @@ class PolicyDefinitionServiceImplTest {
     @Test
     void delete_shouldNotDelete_whenPolicyPartOfContractDef() {
         var policy = createPolicy("policyId");
-        when(policyStore.delete("policyId")).thenReturn(StoreResult.success(policy));
+        when(policyStore.findById("participantContextId", "policyId")).thenReturn(policy);
+        when(policyStore.delete("participantContextId", "policyId")).thenReturn(StoreResult.success(policy));
 
         var contractDefinition = ContractDefinition.Builder.newInstance()
                 .id("A found Contract Definition")
@@ -170,7 +174,7 @@ class PolicyDefinitionServiceImplTest {
 
         when(contractDefinitionStore.findAll(any())).thenReturn(Stream.of(contractDefinition));
 
-        var deleted = policyServiceImpl.deleteById("policyId");
+        var deleted = policyServiceImpl.deleteById("participantContextId", "policyId");
 
         assertThat(deleted.failed()).isTrue();
         assertThat(deleted.getFailure().getReason()).isEqualTo(CONFLICT);
@@ -179,7 +183,8 @@ class PolicyDefinitionServiceImplTest {
     @Test
     void delete_shouldNotDelete_whenPolicyIsPartOfContractDefinition() {
         var policy = createPolicy("policyId");
-        when(policyStore.delete("policyId")).thenReturn(StoreResult.success(policy));
+        when(policyStore.findById("participantContextId", "policyId")).thenReturn(policy);
+        when(policyStore.delete("participantContextId", "policyId")).thenReturn(StoreResult.success(policy));
 
         var contractDefinition = ContractDefinition.Builder.newInstance()
                 .id("A found Contract Definition")
@@ -190,7 +195,7 @@ class PolicyDefinitionServiceImplTest {
 
         when(contractDefinitionStore.findAll(any())).thenReturn(Stream.of(contractDefinition));
 
-        var deleted = policyServiceImpl.deleteById("policyId");
+        var deleted = policyServiceImpl.deleteById("participantContextId", "policyId");
 
         assertThat(deleted.failed()).isTrue();
         assertThat(deleted.getFailure().getReason()).isEqualTo(CONFLICT);
@@ -198,9 +203,9 @@ class PolicyDefinitionServiceImplTest {
 
     @Test
     void delete_shouldFailIfPolicyDoesNotExist() {
-        when(policyStore.delete("policyId")).thenReturn(StoreResult.notFound("test"));
+        when(policyStore.delete("participantContextId", "policyId")).thenReturn(StoreResult.notFound("test"));
 
-        var deleted = policyServiceImpl.deleteById("policyId");
+        var deleted = policyServiceImpl.deleteById("participantContextId", "policyId");
 
         assertThat(deleted.failed()).isTrue();
         assertThat(deleted.getFailure().getReason()).isEqualTo(NOT_FOUND);
@@ -209,10 +214,14 @@ class PolicyDefinitionServiceImplTest {
     @Test
     void delete_verifyCorrectQueries() {
         var policyId = "test-policy";
-        when(policyStore.delete(policyId)).thenReturn(StoreResult.success());
-        policyServiceImpl.deleteById(policyId);
+        when(policyStore.findById("participantContextId", policyId)).thenReturn(createPolicy(policyId));
+        when(policyStore.delete("participantContextId", policyId)).thenReturn(StoreResult.success());
 
-        verify(policyStore).delete(eq(policyId));
+        policyServiceImpl.deleteById("participantContextId", policyId);
+
+        verify(policyStore).findById("participantContextId", policyId);
+        verify(contractDefinitionStore, times(2)).findAll(argThat(query -> query.getFilterExpression().contains(filterByParticipantContextId("participantContextId"))));
+        verify(policyStore).delete(eq("participantContextId"), eq(policyId));
         verifyNoMoreInteractions(policyStore);
     }
 
@@ -285,7 +294,8 @@ class PolicyDefinitionServiceImplTest {
     }
 
     private PolicyDefinition createPolicy(String policyId) {
-        return PolicyDefinition.Builder.newInstance().policy(Policy.Builder.newInstance().build()).id(policyId).build();
+        return PolicyDefinition.Builder.newInstance().policy(Policy.Builder.newInstance().build()).id(policyId)
+                .participantContextId("participantContextId").build();
     }
 
 }

@@ -29,6 +29,7 @@ import org.eclipse.edc.participantcontext.spi.identity.ParticipantIdentityResolv
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.policy.model.Policy;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
+import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.ServiceResult;
@@ -36,6 +37,8 @@ import org.eclipse.edc.transaction.spi.NoopTransactionContext;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.UUID;
@@ -44,11 +47,16 @@ import java.util.stream.Stream;
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
+import static org.eclipse.edc.spi.query.Criterion.criterion;
+import static org.eclipse.edc.spi.result.ServiceFailure.Reason.BAD_REQUEST;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.NOT_FOUND;
 import static org.eclipse.edc.spi.result.ServiceFailure.Reason.UNAUTHORIZED;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -61,7 +69,7 @@ class CatalogProtocolServiceImplTest {
     private final ParticipantIdentityResolver identityResolver = mock();
     private final TransactionContext transactionContext = spy(new NoopTransactionContext());
     private final ParticipantContext participantContext = ParticipantContext.Builder.newInstance()
-            .participantContextId("participantContextId")
+            .id("participantContextId")
             .identity("participantId")
             .build();
 
@@ -97,7 +105,7 @@ class CatalogProtocolServiceImplTest {
             var dataService = DataService.Builder.newInstance().build();
             var participantId = "participantId";
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.success(participantAgent));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), eq(message))).thenReturn(ServiceResult.success(participantAgent));
             when(dataServiceRegistry.getDataServices(any(), any())).thenReturn(List.of(dataService));
             when(datasetResolver.query(eq(participantContext), any(), any(), any())).thenReturn(Stream.of(createDataset()));
             when(identityResolver.getParticipantId(any(), any())).thenReturn(participantId);
@@ -110,7 +118,9 @@ class CatalogProtocolServiceImplTest {
                 assertThat(catalog.getParticipantId()).isEqualTo(participantId);
             });
             verify(datasetResolver).query(eq(participantContext), eq(participantAgent), eq(querySpec), eq("protocol"));
-            verify(transactionContext).execute(any(TransactionContext.ResultTransactionBlock.class));
+            var inOrder = inOrder(protocolTokenValidator, transactionContext);
+            inOrder.verify(protocolTokenValidator).verify(participantContext, tokenRepresentation, message);
+            inOrder.verify(transactionContext).execute(any(TransactionContext.ResultTransactionBlock.class));
         }
 
         @Test
@@ -119,11 +129,89 @@ class CatalogProtocolServiceImplTest {
             var message = CatalogRequestMessage.Builder.newInstance().protocol("protocol").querySpec(querySpec).build();
             var tokenRepresentation = createTokenRepresentation();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), eq(message))).thenReturn(ServiceResult.unauthorized("unauthorized"));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), eq(message))).thenReturn(ServiceResult.unauthorized("unauthorized"));
 
             var result = service.getCatalog(participantContext, message, tokenRepresentation);
 
             assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(UNAUTHORIZED);
+            verify(transactionContext, never()).execute(any(TransactionContext.ResultTransactionBlock.class));
+            verify(datasetResolver, never()).query(any(), any(), any(), any());
+        }
+
+        @Test
+        void shouldQueryTheAssetIdAndThePublicProperties() {
+            var querySpec = QuerySpec.Builder.newInstance()
+                    .filter(List.of(
+                            criterion("id", "=", "asset-id"),
+                            criterion("https://w3id.org/edc/v0.0.1/ns/id", "=", "asset-id"),
+                            criterion("region", "=", "eu"),
+                            criterion("https://w3id.org/edc/v0.0.1/ns/region", "=", "eu"),
+                            criterion("'https://w3id.org/edc/v0.0.1/ns/region'", "=", "eu"),
+                            criterion("properties.'https://w3id.org/edc/v0.0.1/ns/region'", "=", "eu"),
+                            criterion("properties.region", "=", "eu")))
+                    .sortField("region")
+                    .offset(5).limit(10)
+                    .build();
+            var message = CatalogRequestMessage.Builder.newInstance().protocol("protocol").querySpec(querySpec).build();
+            var tokenRepresentation = createTokenRepresentation();
+            when(protocolTokenValidator.verify(any(), any(), any())).thenReturn(ServiceResult.success(createParticipantAgent()));
+            when(datasetResolver.query(any(), any(), any(), any())).thenReturn(Stream.empty());
+
+            var result = service.getCatalog(participantContext, message, tokenRepresentation);
+
+            assertThat(result).isSucceeded();
+            verify(datasetResolver).query(eq(participantContext), any(), argThat(query -> {
+                assertThat(query.getFilterExpression()).extracting(Criterion::getOperandLeft).containsExactly(
+                        "id",
+                        "https://w3id.org/edc/v0.0.1/ns/id",
+                        "properties.'region'",
+                        "properties.'https://w3id.org/edc/v0.0.1/ns/region'",
+                        "properties.'https://w3id.org/edc/v0.0.1/ns/region'",
+                        "properties.'https://w3id.org/edc/v0.0.1/ns/region'",
+                        "properties.region");
+                assertThat(query.getFilterExpression()).extracting(Criterion::getOperandRight).containsExactly("asset-id", "asset-id", "eu", "eu", "eu", "eu", "eu");
+                assertThat(query.getSortField()).isEqualTo("properties.'region'");
+                assertThat(query.getOffset()).isEqualTo(5);
+                assertThat(query.getLimit()).isEqualTo(10);
+                return true;
+            }), eq("protocol"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "privateProperties.'https://w3id.org/edc/v0.0.1/ns/key'",
+                "dataAddress.'https://w3id.org/edc/v0.0.1/ns/baseUrl'",
+                "dataAddress.properties.'https://w3id.org/edc/v0.0.1/ns/baseUrl'",
+                "dataplaneMetadata",
+                "participantContextId",
+                "createdAt"
+        })
+        void shouldFail_whenTheFilterIsOnFieldsThatAreNotPartOfTheDataset(String field) {
+            var querySpec = QuerySpec.Builder.newInstance().filter(criterion(field, "=", "any")).build();
+            var message = CatalogRequestMessage.Builder.newInstance().protocol("protocol").querySpec(querySpec).build();
+
+            var result = service.getCatalog(participantContext, message, createTokenRepresentation());
+
+            assertThat(result).isFailed().satisfies(failure -> {
+                assertThat(failure.getReason()).isEqualTo(BAD_REQUEST);
+                assertThat(failure.getFailureDetail()).contains(field);
+            });
+            verify(protocolTokenValidator, never()).verify(any(), any(), any());
+            verify(datasetResolver, never()).query(any(), any(), any(), any());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"privateProperties.'https://w3id.org/edc/v0.0.1/ns/key'", "createdAt"})
+        void shouldSortByThePublicProperties(String sortField) {
+            var querySpec = QuerySpec.Builder.newInstance().sortField(sortField).build();
+            var message = CatalogRequestMessage.Builder.newInstance().protocol("protocol").querySpec(querySpec).build();
+            when(protocolTokenValidator.verify(any(), any(), any())).thenReturn(ServiceResult.success(createParticipantAgent()));
+            when(datasetResolver.query(any(), any(), any(), any())).thenReturn(Stream.empty());
+
+            var result = service.getCatalog(participantContext, message, createTokenRepresentation());
+
+            assertThat(result).isSucceeded();
+            verify(datasetResolver).query(any(), any(), argThat(query -> query.getSortField().startsWith("properties.")), any());
         }
     }
 
@@ -136,7 +224,7 @@ class CatalogProtocolServiceImplTest {
             var participantAgent = createParticipantAgent();
             var dataset = createDataset();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any())).thenReturn(ServiceResult.success(participantAgent));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any())).thenReturn(ServiceResult.success(participantAgent));
             when(datasetResolver.getById(eq(participantContext), any(), any(), any())).thenReturn(dataset);
             var message = DatasetRequestMessage.Builder.newInstance().datasetId("datasetId").protocol("protocol").build();
 
@@ -144,7 +232,9 @@ class CatalogProtocolServiceImplTest {
 
             assertThat(result).isSucceeded().isEqualTo(dataset);
             verify(datasetResolver).getById(participantContext, participantAgent, "datasetId", "protocol");
-            verify(transactionContext).execute(any(TransactionContext.ResultTransactionBlock.class));
+            var inOrder = inOrder(protocolTokenValidator, transactionContext);
+            inOrder.verify(protocolTokenValidator).verify(participantContext, tokenRepresentation, message);
+            inOrder.verify(transactionContext).execute(any(TransactionContext.ResultTransactionBlock.class));
         }
 
         @Test
@@ -152,7 +242,7 @@ class CatalogProtocolServiceImplTest {
             var participantAgent = createParticipantAgent();
             var tokenRepresentation = createTokenRepresentation();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any())).thenReturn(ServiceResult.success(participantAgent));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any())).thenReturn(ServiceResult.success(participantAgent));
             when(datasetResolver.getById(eq(participantContext), any(), any(), any())).thenReturn(null);
             var message = DatasetRequestMessage.Builder.newInstance().datasetId("datasetId").protocol("protocol").build();
 
@@ -165,13 +255,15 @@ class CatalogProtocolServiceImplTest {
         void shouldFail_whenTokenValidationFails() {
             var tokenRepresentation = createTokenRepresentation();
 
-            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any(), any())).thenReturn(ServiceResult.unauthorized("unauthorized"));
+            when(protocolTokenValidator.verify(eq(participantContext), eq(tokenRepresentation), any())).thenReturn(ServiceResult.unauthorized("unauthorized"));
 
-            var message = DatasetRequestMessage.Builder.newInstance().id("datasetId").protocol("protocol").build();
+            var message = DatasetRequestMessage.Builder.newInstance().datasetId("datasetId").protocol("protocol").build();
 
             var result = service.getDataset(participantContext, message, tokenRepresentation);
 
             assertThat(result).isFailed().extracting(ServiceFailure::getReason).isEqualTo(UNAUTHORIZED);
+            verify(transactionContext, never()).execute(any(TransactionContext.ResultTransactionBlock.class));
+            verify(datasetResolver, never()).getById(any(), any(), any(), any());
         }
     }
 }
